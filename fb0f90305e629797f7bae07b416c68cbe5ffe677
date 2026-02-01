@@ -1,0 +1,23 @@
+.sisyphus/boulder.json
+  7dd1fab66edfa833 2-5,54-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.0.40",
+  "base_commit_sha": "fb0f90305e629797f7bae07b416c68cbe5ffe677",
+  "prompts": {
+    "7dd1fab66edfa833": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3e467ecf8ffe6d2inA5KHbl03S-9f0e17a1-d31d-4efe-a318-ad751342ea41",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 12,
+      "total_deletions": 4,
+      "accepted_lines": 12,
+      "overriden_lines": 0
+    }
+  }
+}
