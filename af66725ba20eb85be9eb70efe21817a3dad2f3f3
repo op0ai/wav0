@@ -1,0 +1,23 @@
+apps/web/tools/daw/clip-add.ts
+  15bf9289057e9b98 1,13,16,19-21,23-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.0.40",
+  "base_commit_sha": "af66725ba20eb85be9eb70efe21817a3dad2f3f3",
+  "prompts": {
+    "15bf9289057e9b98": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3e22b5562ffeLOfR5fLXunLiFv-b653d684-b78e-4f5d-abf5-6425f0e821ea",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 27,
+      "total_deletions": 2,
+      "accepted_lines": 10,
+      "overriden_lines": 6
+    }
+  }
+}
