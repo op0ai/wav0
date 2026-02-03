@@ -1,0 +1,274 @@
+.sisyphus/drafts/notes-streamdown-feature.md
+  db88338c740a3405 1-5,7-10,12-18,21-24,47,49,51,53,56,62,73,75,77,84,86,89,91,93,129-134,137-138,140-141
+  2ceee708c0e4ed6b 6,11,19-20,25-46,48,50,52,54-55,57-61,63-72,74,76,78-83,85,87-88,90,92,94-128,135-136,139
+apps/web/src/components/canvas/floating-toolbar.tsx
+  c06e80bf27d08389 82-85
+  46558bbb748bada2 36,40
+  c73d1c0c6ad2a6fd 237-259
+apps/web/src/components/canvas/canvas-content.tsx
+  8aef262319c9ae3b 250
+  a2e8a3cdf2633374 21
+  ac70a6cdb467cfeb 131-133
+  6b23ec1069edd594 375,385
+apps/web/src/hooks/use-canvas-keyboard.ts
+  c928e7c5be4bd3b6 67-73
+  67971654d6ced04f 77
+  c2623a4749e884d3 124
+  f1dcf0312adaaa55 24
+  37e942dc51392796 10
+  b0e1324c572f082d 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.0.42",
+  "base_commit_sha": "73cc33806e6636320681cda302377d1bd1bdf417",
+  "prompts": {
+    "2ceee708c0e4ed6b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3db0354d7ffe86ehK16LF8VRGC-5ce76b3b-a136-463c-b780-46401b8895a6",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 106,
+      "total_deletions": 31,
+      "accepted_lines": 97,
+      "overriden_lines": 0
+    },
+    "3691bbac3417da00": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-e94e4cff-6d2d-429b-b441-59f9d1bdde4a",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 4,
+      "total_deletions": 4,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "37e942dc51392796": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dba9d6b5ffe5RNVI9u7UDfy34-898865e1-231b-46cb-b5d0-73bc06dd3ce6",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 1,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "46558bbb748bada2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-8a645dc7-9041-48c0-aa69-1b1faeab66d9",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 2,
+      "total_deletions": 0,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    },
+    "5757305a39548f9d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dc5b2df1ffe9nOQAuI3wOXOQS-80e676e2-c40e-4a38-af24-784a83a5fdca",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 20,
+      "total_deletions": 0,
+      "accepted_lines": 20,
+      "overriden_lines": 0
+    },
+    "67971654d6ced04f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dc5b2df1ffe9nOQAuI3wOXOQS-729e8596-4e57-4030-9318-3814bd54ea3e",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 12,
+      "total_deletions": 12,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "6b23ec1069edd594": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dba9e670ffe30xPvfIj37soV9-e0bebba7-3c5a-48e9-811f-8dddb9c6ddaa",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 4,
+      "total_deletions": 2,
+      "accepted_lines": 4,
+      "overriden_lines": 0
+    },
+    "8aef262319c9ae3b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-95c1e483-ef91-478b-871d-c361228cdf5c",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 1,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "a2e8a3cdf2633374": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-e03487d8-d3ed-4b12-9798-e1855e1267cf",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 2,
+      "total_deletions": 1,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "ac70a6cdb467cfeb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-541681c4-6b9c-438b-bc31-4ab5a28a0a33",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 3,
+      "total_deletions": 0,
+      "accepted_lines": 3,
+      "overriden_lines": 0
+    },
+    "b0e1324c572f082d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dba9d6b5ffe5RNVI9u7UDfy34-c95ac89c-a0ae-43d2-adea-463f4ad99f76",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 1,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "b149344b216b37c5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-b130b9b9-6cf8-47f6-a27d-72ba2de1be86",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 2,
+      "total_deletions": 2,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    },
+    "c06e80bf27d08389": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-95d16d61-cb55-4ce2-a7b0-95cbbe731fc2",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 4,
+      "total_deletions": 0,
+      "accepted_lines": 4,
+      "overriden_lines": 0
+    },
+    "c2623a4749e884d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dba9d6b5ffe5RNVI9u7UDfy34-4d709c6f-1ab2-4908-a73f-9f0e02c043a6",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 1,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "c73d1c0c6ad2a6fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-bc149358-3b05-4907-9634-3b8b44500136",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 25,
+      "total_deletions": 2,
+      "accepted_lines": 23,
+      "overriden_lines": 0
+    },
+    "c928e7c5be4bd3b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dba9d6b5ffe5RNVI9u7UDfy34-32d1ca69-9b12-4d77-a818-fb83cee7996b",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 27,
+      "total_deletions": 20,
+      "accepted_lines": 8,
+      "overriden_lines": 0
+    },
+    "db88338c740a3405": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3db0354d7ffe86ehK16LF8VRGC-361cc7e2-8692-441f-92d0-5fb02f632d13",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 66,
+      "total_deletions": 0,
+      "accepted_lines": 44,
+      "overriden_lines": 0
+    },
+    "f1dcf0312adaaa55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dba9d6b5ffe5RNVI9u7UDfy34-3ba65b9b-16cb-442c-9578-fe869aafca30",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 1,
+      "total_deletions": 0,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    },
+    "f38f339fb741dcb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dc521d07ffevr5YTe40O6WPJe-9c4f42dc-eea9-47ea-8e38-420ab1bc58a4",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 12,
+      "total_deletions": 12,
+      "accepted_lines": 0,
+      "overriden_lines": 0
+    }
+  }
+}
