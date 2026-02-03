@@ -1,0 +1,23 @@
+apps/web/src/components/canvas/arrangement-node.tsx
+  b74836b3821e3abf 150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.0.42",
+  "base_commit_sha": "f7cceb9ed3e57320f4ed793235f84bae7063a002",
+  "prompts": {
+    "b74836b3821e3abf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3dca2f7b2ffeTy2fq16pmzwBF9-a172867d-8ef2-4187-91ed-ba1693b4727b",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 1,
+      "total_deletions": 1,
+      "accepted_lines": 1,
+      "overriden_lines": 0
+    }
+  }
+}
