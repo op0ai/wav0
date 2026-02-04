@@ -1,0 +1,37 @@
+.sisyphus/plans/simplify-markdown-editor.md
+  0c9e871f0838e395 63-66
+  f71720de272b050c 376-382
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.0.42",
+  "base_commit_sha": "defeb0bffbb8ddc8c712c7ebc180cd148fd5280e",
+  "prompts": {
+    "0c9e871f0838e395": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3d8931a3affel9QHIYx7bz1onH-b8216afc-ece8-4966-8b99-feb985b24000",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 4,
+      "total_deletions": 4,
+      "accepted_lines": 4,
+      "overriden_lines": 0
+    },
+    "f71720de272b050c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3d8931a3affel9QHIYx7bz1onH-59d48e6a-3951-4a3e-8f48-69450653236c",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 7,
+      "total_deletions": 7,
+      "accepted_lines": 7,
+      "overriden_lines": 0
+    }
+  }
+}
