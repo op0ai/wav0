@@ -1,0 +1,23 @@
+apps/web/src/components/notes/markdown-editor.tsx
+  010a2c26d9bb8d1d 3-6,8-10,16,22-23,25,28-72,74-77,79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.0.42",
+  "base_commit_sha": "42d2cc9666b72ee7f8051e20b913386b6c8012b6",
+  "prompts": {
+    "010a2c26d9bb8d1d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3d86b392effemUqAFKCMy18tpx-6093b7d0-cec2-426e-8f0f-11e7787476ad",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 66,
+      "total_deletions": 15,
+      "accepted_lines": 62,
+      "overriden_lines": 0
+    }
+  }
+}
