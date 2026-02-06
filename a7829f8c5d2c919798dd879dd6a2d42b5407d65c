@@ -1,0 +1,49 @@
+.sisyphus/plans/notes-overhaul.md
+  06f949065295b4ce 1-758
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.0.42",
+  "base_commit_sha": "a7829f8c5d2c919798dd879dd6a2d42b5407d65c",
+  "prompts": {
+    "06f949065295b4ce": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3ccbe4abbffezlKiFBMNMf7Fks-b2034d3a-1aa9-4f1a-bd0e-b6e509fecbdb",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 784,
+      "total_deletions": 26,
+      "accepted_lines": 758,
+      "overriden_lines": 0
+    },
+    "4d1ecf749fc8d16b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3ccbe4abbffezlKiFBMNMf7Fks-b48b8e6d-7692-4c0d-ad5c-59021717b1dd",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 22,
+      "total_deletions": 12,
+      "accepted_lines": 22,
+      "overriden_lines": 0
+    },
+    "c6cb4ab03f00082d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "opencode-transcript-ses_3ccbe4abbffezlKiFBMNMf7Fks-5462c1e9-787d-4950-b204-e0fc51c3b71d",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 41,
+      "total_deletions": 0,
+      "accepted_lines": 29,
+      "overriden_lines": 0
+    }
+  }
+}
