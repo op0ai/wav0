@@ -1,0 +1,23 @@
+apps/web/src/components/canvas/notes-sidebar.tsx
+  cfe8a3f837517647 308-316,332,334,397,407-408,482-483,486-487,503,509,526,565,611
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.3",
+  "base_commit_sha": "083693dc330fa38f5b08b66cb896b286776922c0",
+  "prompts": {
+    "cfe8a3f837517647": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bee7710f-0125-470d-9abc-65cdb1becff1",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 46,
+      "total_deletions": 94,
+      "accepted_lines": 23,
+      "overriden_lines": 0
+    }
+  }
+}
