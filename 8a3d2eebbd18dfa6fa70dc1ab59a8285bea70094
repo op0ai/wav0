@@ -1,0 +1,83 @@
+apps/web/src/components/canvas/canvas-attachment-resolver.ts
+  0d07da388d8164ec 1-107
+apps/web/src/__tests__/canvas/canvas-attachment-resolver.test.ts
+  0d07da388d8164ec 1-83
+apps/web/src/components/canvas/note-node.tsx
+  d972d79f12ee5417 12,67-89,172,174,180-182,184,204-209,211-213,215,222,235-242
+  ed06d86e4fd39621 4-5,8,10,14-26,30-31,33-34,37-40,42,66,92-94,98,113-130,142-171,173,179,187-195,229-234,247-248,252-265
+apps/web/src/index.css
+  ed06d86e4fd39621 25-27,44,70-72,88,174-185
+  d972d79f12ee5417 45-50,89-94
+apps/web/src/components/ui/scroll-area.tsx
+  0d07da388d8164ec 14
+apps/web/src/components/canvas/canvas-node-resizer.tsx
+  0d07da388d8164ec 1-39
+apps/web/src/components/canvas/canvas-note-config.ts
+  0d07da388d8164ec 1-42
+apps/web/src/components/canvas/audio-node.tsx
+  d972d79f12ee5417 71-72,109
+apps/web/src/components/canvas/waveform.tsx
+  d972d79f12ee5417 3,13,57,60,80,83-84,86,89,118
+  ed06d86e4fd39621 8-9,16-48,62,81-82,85,88,90
+.sisyphus/plans/ui-cleanup.md
+  d972d79f12ee5417 218,345,471,577,666,757
+apps/web/src/components/canvas/notes-sidebar.tsx
+  d972d79f12ee5417 477-478,486,488-489,491-492,503-504,511,517-519,541
+apps/web/src/hooks/use-canvas-notes.ts
+  0d07da388d8164ec 10-11,15,21-23,30-37,53,56-57,70-131,133-139,142-149,162,195-222,266-275,277-282,288,300,309-329,332-351,358-359,365,408-409,421-427,431,435,452,480-548,550-569,606-607,610,612-617,620-621,624-625,629,642-648,652,656,662,689-695,699,703,712
+apps/web/src/components/notes/markdown-editor.tsx
+  d972d79f12ee5417 16,24,31,33,56-59,61,83-87,89
+apps/web/src/components/canvas/canvas-menubar.tsx
+  0d07da388d8164ec 5,8-9,19-20,22-24,46-142,151,155-162,165-265,267-297,361-362,373,378,474-596
+apps/web/src/components/canvas/share-panel.tsx
+  d972d79f12ee5417 61
+apps/web/src/components/canvas/canvas-view.tsx
+  ed06d86e4fd39621 8,15-18,44-65,67-69,230-282,320-321
+  d972d79f12ee5417 324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.2",
+  "base_commit_sha": "8a3d2eebbd18dfa6fa70dc1ab59a8285bea70094",
+  "prompts": {
+    "0d07da388d8164ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019c5718-31f1-7143-ab9a-8b3c55997d71",
+        "model": "unknown"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 982,
+      "total_deletions": 88,
+      "accepted_lines": 974,
+      "overriden_lines": 0
+    },
+    "d972d79f12ee5417": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ed6ce43e-0816-457e-9a41-32afa107fa49",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 304,
+      "total_deletions": 170,
+      "accepted_lines": 113,
+      "overriden_lines": 1
+    },
+    "ed06d86e4fd39621": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019c566f-6231-7ab1-9501-8325ccabdd9a",
+        "model": "gpt-5.3-codex"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 283,
+      "total_deletions": 50,
+      "accepted_lines": 262,
+      "overriden_lines": 0
+    }
+  }
+}
