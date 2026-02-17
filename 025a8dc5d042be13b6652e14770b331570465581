@@ -1,0 +1,137 @@
+apps/web/src/hooks/use-daw-engine.ts
+  107cae167967d9a4 117
+packages/daw-engine/src/commands/helpers.ts
+  107cae167967d9a4 1
+packages/daw-engine/src/sampler/sampler.ts
+  107cae167967d9a4 5-6,42,48-49
+apps/web/src/hooks/use-canvas-auto-create.ts
+  107cae167967d9a4 63
+apps/web/src/lib/feature-flags.ts
+  107cae167967d9a4 26-27,68-69,77
+apps/web/src/lib/daw/recording-upload.ts
+  107cae167967d9a4 42
+packages/daw-engine/src/commands/index.ts
+  107cae167967d9a4 1-2
+apps/web/src/components/canvas/generation-drawer/views/prompt-view.tsx
+  107cae167967d9a4 6
+apps/web/src/hooks/use-daw-project.ts
+  107cae167967d9a4 120-122,127-128,130-131,134-136,177-179,181
+apps/web/src/components/canvas/command-palette.tsx
+  107cae167967d9a4 57-58,60,62-105,121,126,131,136,141,146,154,159,164,172
+packages/daw-engine/src/audio/nodes/time-stretch-node.ts
+  107cae167967d9a4 1-2,8-13,26,40,51-55,64,69
+apps/web/src/__tests__/daw/tools.test.ts
+  107cae167967d9a4 259,270,280
+apps/web/src/hooks/use-previous.ts
+  107cae167967d9a4 4,8-10
+packages/daw-engine/src/editor/sample-editor.ts
+  107cae167967d9a4 1
+packages/daw-engine/src/audio/offline-renderer.ts
+  107cae167967d9a4 1-2
+packages/daw-engine/tsconfig.json
+  107cae167967d9a4 4,6-8
+apps/web/src/stores/global-playback.ts
+  107cae167967d9a4 13,19,33,37,100,108-109,135
+packages/daw-engine/src/commands/types.ts
+  107cae167967d9a4 9,11-12
+apps/web/src/components/canvas/arrangement-node.tsx
+  107cae167967d9a4 43,50,79,91
+packages/daw-engine/src/commands/automation-registry.ts
+  107cae167967d9a4 1-3
+packages/daw-engine/src/transport/transport-controller.ts
+  107cae167967d9a4 1,165-167
+apps/web/src/components/canvas/share-panel.tsx
+  107cae167967d9a4 33,38,40-42
+apps/web/src/lib/daw/recording-adapter.ts
+  107cae167967d9a4 25-28,50,52,55,59,66
+packages/daw-engine/src/audio/nodes/pitch-shift-node.ts
+  107cae167967d9a4 1-2,8-11,71,73,75,80,123
+packages/daw-engine/src/audio/types.ts
+  107cae167967d9a4 1
+apps/web/src/hooks/use-canvas-notes.ts
+  107cae167967d9a4 172
+packages/daw-engine/src/export/types.ts
+  107cae167967d9a4 1
+apps/web/src/components/canvas/audio-playback-model.ts
+  107cae167967d9a4 1-45
+apps/web/src/components/canvas/audio-node.tsx
+  107cae167967d9a4 56
+apps/web/src/hooks/use-canvas-upload.ts
+  107cae167967d9a4 11-13
+apps/web/src/hooks/use-canvas-keyboard.ts
+  107cae167967d9a4 46,50-51,57-67,69-70,75
+packages/daw-engine/src/export/pipeline.ts
+  107cae167967d9a4 1-2
+apps/web/src/components/canvas/audio-node-hooks.ts
+  107cae167967d9a4 22-23,30-31,97-107,109,113,117,119,121-125
+packages/daw-engine/src/commands/clip-registry.ts
+  107cae167967d9a4 1-3,163-164,166-167,192-193,195-197
+packages/daw-engine/src/export/project-exporter.ts
+  107cae167967d9a4 1-2,4,6
+packages/daw-engine/src/test-utils/audio-graph.ts
+  107cae167967d9a4 6,21-25,27-44,50-51,54
+apps/web/src/lib/__tests__/feature-flags.test.ts
+  107cae167967d9a4 1,9,18,44,53,66
+apps/web/src/__tests__/api/ai-stream-route.test.ts
+  107cae167967d9a4 3-4,25,34-35,38-40,42
+apps/web/src/components/canvas/generation-drawer/views/model-view.tsx
+  107cae167967d9a4 5,7,13
+apps/web/src/__tests__/api/ai-stream-tools-context.test.ts
+  107cae167967d9a4 5-6,15,21,25
+packages/daw-engine/src/audio/graph-manager.ts
+  107cae167967d9a4 1-2
+packages/daw-engine/src/commands/lookups.ts
+  107cae167967d9a4 1
+packages/daw-engine/src/recording/types.ts
+  107cae167967d9a4 1
+packages/daw-engine/src/export/mediabunny.ts
+  107cae167967d9a4 1
+apps/web/tools/daw/generator.ts
+  107cae167967d9a4 187-189,224-225
+apps/web/src/__tests__/api/ai-stream-tools.test.ts
+  107cae167967d9a4 50,64
+packages/daw-engine/src/commands/project-registry.ts
+  107cae167967d9a4 1-3
+apps/web/src/components/canvas/generation-drawer/use-generation-state.ts
+  107cae167967d9a4 6,8,96,98,100-103,106-108
+.oxlintrc.json
+  107cae167967d9a4 8-52
+apps/web/src/hooks/use-daw-project-by-id.ts
+  107cae167967d9a4 34-37,82-84,86,146
+packages/daw-engine/src/commands/effect-registry.ts
+  107cae167967d9a4 1
+packages/daw-engine/src/commands/track-registry.ts
+  107cae167967d9a4 1
+apps/web/tools/daw/generator.test.ts
+  107cae167967d9a4 6,154
+packages/daw-engine/src/audio/nodes/base-node.ts
+  107cae167967d9a4 1
+apps/web/src/components/canvas/generation-drawer/views/options-view.tsx
+  107cae167967d9a4 6,8,13
+apps/web/src/components/canvas/audio-playback-model.test.ts
+  107cae167967d9a4 1-49
+apps/web/src/stores/global-playback.test.ts
+  107cae167967d9a4 1-226
+apps/web/src/__tests__/canvas/projects.test.ts
+  107cae167967d9a4 3-4,147,196,205-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.3",
+  "base_commit_sha": "025a8dc5d042be13b6652e14770b331570465581",
+  "prompts": {
+    "107cae167967d9a4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019c689e-333a-7781-9408-29388869adb4",
+        "model": "gpt-5.3-codex"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 757,
+      "total_deletions": 430,
+      "accepted_lines": 706,
+      "overriden_lines": 0
+    }
+  }
+}
