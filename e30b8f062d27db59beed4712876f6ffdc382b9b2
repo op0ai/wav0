@@ -1,0 +1,37 @@
+apps/web/src/lib/__tests__/convex-ids.test.ts
+  cb2abd4404bd5e03 18
+apps/web/src/features/canvas/notes/model/focus.test.ts
+  cb2abd4404bd5e03 38,41
+apps/web/src/lib/convex-ids.ts
+  cb2abd4404bd5e03 14,25
+apps/web/src/features/canvas/notes/model/sync.ts
+  cb2abd4404bd5e03 36-37
+apps/web/src/hooks/use-track-peaks.ts
+  cb2abd4404bd5e03 29,33,40,47,55
+apps/web/src/components/canvas/audio-node-hooks.ts
+  cb2abd4404bd5e03 112
+apps/web/src/stores/global-playback.ts
+  cb2abd4404bd5e03 4,33,49-58,60,62-64,66,71-72,74-81,83-90,95-97,99-100,108,112-113,115,117,119-120,126-132,137,140,143,168
+apps/web/src/features/canvas/notes/model/sync.test.ts
+  cb2abd4404bd5e03 23-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.4",
+  "base_commit_sha": "e30b8f062d27db59beed4712876f6ffdc382b9b2",
+  "prompts": {
+    "cb2abd4404bd5e03": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "144ea3da-0340-4a96-b797-680dbe2b8114",
+        "model": "claude-opus-4-6"
+      },
+      "human_author": "arthtyagi <arthtyagi7@icloud.com>",
+      "messages": [],
+      "total_additions": 204,
+      "total_deletions": 182,
+      "accepted_lines": 77,
+      "overriden_lines": 1
+    }
+  }
+}
