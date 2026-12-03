@@ -37,7 +37,7 @@ done
 cat > "$stage/share/applications/device-studio.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Device
+Name=wav0 Studio
 Comment=Make music: arrange, record and mix
 Exec=device-studio
 Icon=device-studio

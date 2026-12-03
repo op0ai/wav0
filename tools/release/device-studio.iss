@@ -1,4 +1,5 @@
-; Inno Setup script for the Device Windows installer.
+; Inno Setup script for the wav0 Studio Windows installer (wav0 Studio is a modified version
+; of Device, github.com/devicedaw/device, AGPL-3.0-or-later).
 ; Built by tools/release/package-windows.ps1, which passes AppVersion, SourceDir (the staged
 ; app folder) and OutputDir.
 
@@ -7,13 +8,14 @@
 #endif
 
 [Setup]
-; A fixed id: later versions upgrade this install instead of adding a second one.
-AppId={{6C1C7F5E-3B47-4E0B-9C1F-5D2B8F0A4E61}
-AppName=Device
+; A fixed id: later versions upgrade this install instead of adding a second one. wav0 Studio has
+; its own id so it never upgrades over an installed Device.
+AppId={{310EF746-672E-4041-8206-76D691DEE9E8}
+AppName=wav0 Studio
 AppVersion={#AppVersion}
-AppVerName=Device {#AppVersion}
-DefaultDirName={autopf}\Device
-DefaultGroupName=Device
+AppVerName=wav0 Studio {#AppVersion}
+DefaultDirName={autopf}\wav0 Studio
+DefaultGroupName=wav0 Studio
 UsePreviousGroup=no
 UninstallDisplayIcon={app}\device-studio.exe
 ; The installer's own icon; the app's icon is built into device-studio.exe (crates/dstudio-app/build.rs).
@@ -39,17 +41,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{group}\Device"; Filename: "{app}\device-studio.exe"
-Name: "{group}\Uninstall Device"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Device"; Filename: "{app}\device-studio.exe"; Tasks: desktopicon
-
-; Remove the previous default shortcuts when upgrading the same AppId. Existing
-; installation directories are reused by Inno Setup; user data is not moved.
-[InstallDelete]
-Type: files; Name: "{autoprograms}\Device Studio\Device Studio.lnk"
-Type: files; Name: "{autoprograms}\Device Studio\Uninstall Device Studio.lnk"
-Type: dirifempty; Name: "{autoprograms}\Device Studio"
-Type: files; Name: "{autodesktop}\Device Studio.lnk"
+Name: "{group}\wav0 Studio"; Filename: "{app}\device-studio.exe"
+Name: "{group}\Uninstall wav0 Studio"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\wav0 Studio"; Filename: "{app}\device-studio.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\device-studio.exe"; Description: "{cm:LaunchProgram,Device}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\device-studio.exe"; Description: "{cm:LaunchProgram,wav0 Studio}"; Flags: nowait postinstall skipifsilent

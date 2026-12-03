@@ -172,7 +172,7 @@ jobs:
           DSTUDIO_MACOS_X86_DIR: build/macos-x86_64
         run: |
           bash tools/release/package-macos.sh build/macos
-          ditto -c -k --keepParent "build/macos/Device.app" build/macos/Device-app.zip
+          ditto -c -k --keepParent "build/macos/wav0 Studio.app" build/macos/Device-app.zip
       # The unsigned app goes to the signing job (tags only); every other run makes an
       # ad hoc signed .dmg here, with no secrets in reach.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -184,7 +184,7 @@ jobs:
           retention-days: 1
       - name: Package .dmg (ad hoc signed)
         if: env.IS_RELEASE != 'true'
-        run: bash tools/release/make-dmg.sh "build/macos/Device.app" "${{ needs.version.outputs.version }}" dist
+        run: bash tools/release/make-dmg.sh "build/macos/wav0 Studio.app" "${{ needs.version.outputs.version }}" dist
       - name: Smoke test (the packaged app starts and renders)
         if: env.IS_RELEASE != 'true'
         run: bash tools/release/smoke-macos.sh dist/*.dmg
@@ -251,7 +251,7 @@ jobs:
           # A tagged release must be signed and notarised. Set the repository variable
           # ALLOW_UNSIGNED_MACOS to true to publish an ad hoc signed .dmg instead.
           REQUIRE_SIGNING: ${{ vars.ALLOW_UNSIGNED_MACOS != 'true' && '1' || '' }}
-        run: bash tools/release/make-dmg.sh "build/macos/Device.app" "${{ needs.version.outputs.version }}" dist
+        run: bash tools/release/make-dmg.sh "build/macos/wav0 Studio.app" "${{ needs.version.outputs.version }}" dist
       - name: Remove the signing keychain and key
         if: always()
         run: |
