@@ -1,0 +1,31 @@
+LICENSE
+  s_0b68f529becbe3::t_ae68b0f5bb187a 1-662
+README.md
+  s_0b68f529becbe3::t_29c2518e7e57fb 5
+apps/web/package.json
+  s_0b68f529becbe3::t_b5152641f0a3dd 3
+package.json
+  s_0b68f529becbe3::t_fb8aca1812f327 3
+packages/daw-react/package.json
+  s_0b68f529becbe3::t_ff847dcffe20d3 3
+packages/daw-sdk/package.json
+  s_0b68f529becbe3::t_641733cf4a5e21 3
+packages/server/package.json
+  s_0b68f529becbe3::t_544b9e370a5461 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f56ae40783928d867ae623937526e697c18a0a57",
+  "prompts": {},
+  "sessions": {
+    "s_0b68f529becbe3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "86373480-8a92-4722-a62a-e52853ff1089",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Arth Tyagi <onarth@icloud.com>"
+    }
+  }
+}
