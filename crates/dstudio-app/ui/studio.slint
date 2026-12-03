@@ -1119,7 +1119,7 @@ export global Studio {
     in property <bool> unsaved-open;
     // Settings › General (src/settings.rs general_toggle): Always load last session, Auto-show
     // third-party effect windows, Auto-show built-in effect windows, Keep plugin windows on top,
-    // Sections move clips, Check for updates at launch, Let AI apps control Device.
+    // Sections move clips, Check for updates at launch, Let AI apps control wav0 Studio.
     in property <[bool]> general-on: [false, true, false, true, false, true, false, false, false, false];
     // Settings › General › AI apps (src/mcp.rs): the config Copy setup copies, "Copied" after a
     // press, and the line under the switch (which app last connected).
@@ -1127,12 +1127,17 @@ export global Studio {
     in property <bool> ai-apps-copied;
     in property <string> ai-apps-status;
     callback ai-apps-copy();
+    // Settings › General › Connect hyperjam (spec 032): the hyperjam setup it copies, "Copied"
+    // after a press; the press also turns the server on and allows hyperjam.
+    in property <string> ai-apps-hyperjam-setup;
+    in property <bool> ai-apps-hyperjam-copied;
+    callback ai-apps-connect-hyperjam();
     // "Allow <app> to change your projects?" the first time an AI app makes a call.
     in property <bool> mcp-ask-open;
     in property <string> mcp-ask-app;
     callback mcp-answer(bool);
     // Settings › General › Projects folder, shown with ~ for the home folder; Choose… picks another.
-    in property <string> general-projects-folder: "~/Documents/Device Studio";
+    in property <string> general-projects-folder: "~/Documents/wav0 Studio";
     callback general-choose-projects-folder();
     in property <bool> general-stop-in-place;
     callback general-toggle(int);
@@ -1203,7 +1208,7 @@ export global Studio {
     in property <bool> shortcut-recording;          // a row is waiting for keys
     in property <bool> shortcut-reset-enabled;      // some shortcut differs from the defaults
     in property <bool> shortcut-empty;              // the search matches nothing
-    in property <string> shortcut-preset: "Device Studio"; // Preset menu: the other DAW's keys in use
+    in property <string> shortcut-preset: "wav0 Studio"; // Preset menu: the other DAW's keys in use
     in-out property <string> shortcut-search;        // the search field's text
     callback shortcut-record(int);                  // click a row's keys: record new ones
     callback shortcut-clear(int);                   // ×: unmapped

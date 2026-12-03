@@ -362,11 +362,11 @@ impl Controller {
             (Some(when), note) => {
                 let note = note.map(|n| format!(" {n}")).unwrap_or_default();
                 self.set_notice(
-                    format!("Device quit unexpectedly. Recovered your unsaved changes from {when}: save to keep them.{note}"),
+                    format!("wav0 Studio quit unexpectedly. Recovered your unsaved changes from {when}: save to keep them.{note}"),
                     20,
                 );
             }
-            (None, Some(note)) => self.set_notice(format!("Device quit while recording. {note}"), 20),
+            (None, Some(note)) => self.set_notice(format!("wav0 Studio quit while recording. {note}"), 20),
             (None, None) => return false,
         }
         self.ui_dirty = true;

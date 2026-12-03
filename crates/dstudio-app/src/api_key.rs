@@ -7,7 +7,7 @@
 
 use std::cell::RefCell;
 
-const SERVICE: &str = "Device";
+const SERVICE: &str = "wav0 Studio";
 const ACCOUNT: &str = "anthropic-api-key";
 
 /// Where the key is kept.

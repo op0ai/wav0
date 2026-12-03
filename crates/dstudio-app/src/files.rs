@@ -187,7 +187,7 @@ impl Default for FilesUi {
     fn default() -> Self {
         let projects_dir = std::env::var_os("DSTUDIO_PROJECTS_DIR")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Documents").join("Device Studio")));
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Documents").join("wav0 Studio")));
         FilesUi {
             nav: Nav::new(Loc { section: SECTION_DEVICES, tab: 0 }),
             section: SECTION_DEVICES,

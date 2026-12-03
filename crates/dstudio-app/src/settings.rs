@@ -812,8 +812,10 @@ impl Controller {
         s.set_dl_speech_progress(progress);
         if s.get_ai_apps_setup().is_empty() {
             s.set_ai_apps_setup(crate::mcp::setup_snippet().into());
+            s.set_ai_apps_hyperjam_setup(crate::mcp::hyperjam_snippet().into());
         }
         s.set_ai_apps_copied(self.mcp.copied);
+        s.set_ai_apps_hyperjam_copied(self.mcp.hyperjam_copied);
         s.set_ai_apps_status(self.mcp_status_text().into());
         s.set_privacy_crash_reports(!self.settings.prefs.crash_reports_off);
         s.set_general_projects_folder(self.projects_folder_text().into());

@@ -1390,7 +1390,7 @@ component ToolMenu inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: Studio.project-name + (Studio.project-edited ? " — Edited" : "") + " — Device";
+    title: Studio.project-name + (Studio.project-edited ? " — Edited" : "") + " — wav0 Studio";
     preferred-width: 1440px;
     preferred-height: 820px;
     min-width: 960px;
@@ -1407,7 +1407,7 @@ export component AppWindow inherits Window {
     // menu after About and hides this menu (other platforms show it as is).
     MenuBar {
         Menu {
-            title: "Device";
+            title: "wav0 Studio";
             MenuItem { title: "Settings…"; enabled: !Studio.menu-replay; shortcut: @keys(Control + ","); activated => { Studio.menu-key(",", true, false); } }
             MenuSeparator { }
         }

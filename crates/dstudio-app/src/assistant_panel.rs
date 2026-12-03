@@ -354,8 +354,9 @@ impl Controller {
         let spawned = std::thread::Builder::new().name("assistant".into()).spawn(move || {
             // Listening first (render + measure); a failed render only leaves the measurement out.
             if let Some(job) = listen {
-                req.audio =
-                    Some(crate::assistant_listen::describe(job).unwrap_or_else(|e| format!("Device could not listen this time ({e}).")));
+                req.audio = Some(
+                    crate::assistant_listen::describe(job).unwrap_or_else(|e| format!("wav0 Studio could not listen this time ({e}).")),
+                );
             }
             let result = provider.complete(&req);
             let _ = tx.send(JobResult::Assistant { started, mode, result });

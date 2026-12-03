@@ -32,7 +32,7 @@ const LOGIC: &[(&str, &[&str])] = &[
 ];
 
 pub static PRESETS: &[Preset] = &[
-    Preset { name: "Device Studio", keys: &[] },
+    Preset { name: "wav0 Studio", keys: &[] },
     Preset {
         name: "Ableton Live",
         keys: &[
@@ -192,7 +192,7 @@ mod tests {
         use dstudio_core::keymap::{Chord, Context};
         let ch = |s: &str| Chord::parse(s).unwrap();
         let ctx = Context::default();
-        assert_eq!(keymap("Device Studio"), crate::app_keymap());
+        assert_eq!(keymap("wav0 Studio"), crate::app_keymap());
         assert_eq!(keymap("nonsense"), crate::app_keymap());
         assert_eq!(keymap("Logic Pro").resolve(&ch("c"), &ctx), Some("transport.loop_toggle"));
         assert_eq!(keymap("Logic Pro").resolve(&ch("x"), &ctx), Some("view.toggle_mixer"));

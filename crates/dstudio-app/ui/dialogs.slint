@@ -373,7 +373,7 @@ export component McpAskModal inherits Rectangle {
     Text { x: 17px; y: 17px; width: root.width - 34px; height: 13.6px; text: "Allow " + Studio.mcp-ask-app + "?"; color: #ffffff; font-size: 13.6px; font-weight: 700; letter-spacing: -0.54px; vertical-alignment: center; overflow: elide; }
     Text {
         x: 17px; y: 40.8px; width: root.width - 34px; height: 30.6px; wrap: word-wrap;
-        text: Studio.mcp-ask-app + " wants to read and change your projects in Device. Every change it makes can be undone.";
+        text: Studio.mcp-ask-app + " wants to read and change your projects in wav0 Studio. Every change it makes can be undone.";
         color: #c8c9cc; font-size: 10.2px; font-weight: 500; letter-spacing: -0.2px; vertical-alignment: top;
     }
     allow := PillButton { x: root.width - 17px - self.width; y: root.height - 17px - 27.2px; width: self.preferred-width; height: 27.2px; text: "Allow"; primary: true; clicked => { Studio.mcp-answer(true); } }

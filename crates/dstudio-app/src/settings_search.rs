@@ -28,13 +28,13 @@ pub const ENTRIES: &[Entry] = &[
         0,
         "Always load last session",
         &["startup", "launch", "reopen", "open", "session"],
-        "Reopens the project you last had open when Device starts.",
+        "Reopens the project you last had open when wav0 Studio starts.",
     ),
     e(
         0,
         "Check for updates at launch",
         &["updates", "new version", "release", "startup", "internet"],
-        "Asks GitHub once at launch whether a newer version of Device is out, sending only the version you run.",
+        "Asks GitHub once at launch whether a newer upstream Device release is out, sending only the version you run.",
     ),
     e(
         0,
@@ -75,8 +75,8 @@ pub const ENTRIES: &[Entry] = &[
     ),
     e(
         0,
-        "Let AI apps control Device",
-        &["mcp", "claude", "chatgpt", "ai", "assistant", "cursor"],
+        "Let AI apps control wav0 Studio",
+        &["mcp", "claude", "chatgpt", "ai", "assistant", "cursor", "hyperjam", "connect hyperjam", "agent"],
         "Lets AI apps such as Claude Desktop read and edit your project on this computer.",
     ),
     e(
@@ -92,14 +92,14 @@ pub const ENTRIES: &[Entry] = &[
         "Listens only while you hold the talk key, instead of until you press it again.",
     ),
     e(0, "Auto-send", &["voice", "dictation", "send"], "Sends what you said to the assistant straight away, without a chance to edit it."),
-    e(0, "Voice input", &["voice", "microphone", "mic", "input"], "The audio input Device listens to when you talk to the assistant."),
+    e(0, "Voice input", &["voice", "microphone", "mic", "input"], "The audio input wav0 Studio listens to when you talk to the assistant."),
     e(0, "Language", &["voice", "speech", "dictation"], "The language you speak; Automatic recognises it for you."),
     // Audio
     e(
         1,
         "Output device",
         &["speakers", "headphones", "interface", "sound card", "test tone", "playback"],
-        "The interface or speakers Device plays through; Test plays a short, quiet tone.",
+        "The interface or speakers wav0 Studio plays through; Test plays a short, quiet tone.",
     ),
     e(
         1,
@@ -148,14 +148,14 @@ pub const ENTRIES: &[Entry] = &[
         2,
         "MIDI inputs",
         &["keyboard", "controller", "midi device"],
-        "Keyboards and controllers Device listens to; switch one off to ignore it.",
+        "Keyboards and controllers wav0 Studio listens to; switch one off to ignore it.",
     ),
     // Plugins
     e(
         3,
         "Scan directories",
         &["folder", "add folder", "path", "vst3", "clap", "audio units", "au"],
-        "The folders Device searches for plugins; Add folder adds one of your own.",
+        "The folders wav0 Studio searches for plugins; Add folder adds one of your own.",
     ),
     e(
         3,
@@ -179,7 +179,13 @@ pub const ENTRIES: &[Entry] = &[
         PRIVACY_PAGE,
         "Usage tracking",
         &["analytics", "telemetry", "statistics", "data collection"],
-        "Device collects no usage data at all, so this stays off.",
+        "This app collects no usage data at all, so this stays off.",
+    ),
+    e(
+        PRIVACY_PAGE,
+        "About wav0 Studio",
+        &["about", "license", "licence", "agpl", "source", "credits", "device", "version"],
+        "A modified version of Device under the GNU AGPL v3 or later, with its source at github.com/op0ai/wav0.",
     ),
 ];
 
@@ -313,6 +319,8 @@ mod tests {
         assert_eq!(page_slots("downloads"), [-1, -1, -1, -1, -1, 0, -1], "the page name matches");
         assert_eq!(page_slots("model"), [-1, -1, -1, -1, -1, 0, -1]);
         assert_eq!(hits("push to talk"), ["Hold talk key to record"]);
+        assert_eq!(hits("hyperjam"), ["Let AI apps control wav0 Studio"], "Connect hyperjam sits on that row");
+        assert_eq!(hits("agpl"), ["About wav0 Studio"]);
         assert_eq!(
             hits("microphone"),
             ["Talk key", "Hold talk key to record", "Voice input", "Input device", "Mute audio input", "Speech recognition"]

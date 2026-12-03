@@ -1,6 +1,6 @@
 //! macOS app menu. Slint's winit backend builds the app menu itself (About, Services, Hide,
 //! Quit) and builds it again whenever the menu bar changes, with no way to add items to it.
-//! The first menu of our MenuBar ("Device") holds the items that belong there
+//! The first menu of our MenuBar ("wav0 Studio") holds the items that belong there
 //! (Settings…). After each rebuild, a copy of each goes into the app menu below About,
 //! followed by a separator, and the holder is hidden. A
 //! copy targets the original item, so choosing it runs the original's Slint callback; the
@@ -8,7 +8,7 @@
 //! pointed at the window's close so that it asks about unsaved changes first.
 
 #[cfg(target_os = "macos")]
-const HOLDER: &str = "Device";
+const HOLDER: &str = "wav0 Studio";
 
 /// Polls cheaply: nothing happens unless the menu bar was rebuilt since the last call.
 #[cfg(target_os = "macos")]

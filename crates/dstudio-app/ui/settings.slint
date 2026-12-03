@@ -107,7 +107,7 @@ component RowLabel inherits Rectangle {
     in property <bool> dim;
     // The setting's label in ENTRIES, when the text shown differs (a count after it).
     in property <string> setting: root.text;
-    property <string> help: root.dim ? "Not available in Device." : Studio.settings-help(root.setting);
+    property <string> help: root.dim ? "Not available in wav0 Studio." : Studio.settings-help(root.setting);
     height: 14px;
     width: info.x + info.width;
     t := Text {
@@ -177,7 +177,7 @@ component GeneralPage inherits Rectangle {
         { t: "Always load last session", y: 88.4px, k: 0 }, { t: "Check for updates at launch", y: 108px, k: 5 },
         { t: "Sections move clips", y: 282.5px, k: 4 }, { t: "Auto-show third-party effect windows", y: 336.9px, k: 1 },
         { t: "Auto-show built-in effect windows", y: 356.5px, k: 2 }, { t: "Keep plugin windows on top", y: 376.7px, k: 3 },
-        { t: "Let the assistant listen to audio", y: 431.8px, k: 7 }, { t: "Let AI apps control Device", y: 451.4px, k: 6 }, { t: "Hold talk key to record", y: 538.9px, k: 8 },
+        { t: "Let the assistant listen to audio", y: 431.8px, k: 7 }, { t: "Let AI apps control wav0 Studio", y: 451.4px, k: 6 }, { t: "Hold talk key to record", y: 538.9px, k: 8 },
         { t: "Auto-send", y: 559.1px, k: 9 },
     ]: Rectangle {
         x: 0; y: r.y; width: root.width; height: 14px;
@@ -224,6 +224,16 @@ component GeneralPage inherits Rectangle {
         accessible-role: button; accessible-label: "Copy setup for AI apps";
         Text { text: Studio.ai-apps-copied ? "Copied" : "Copy setup"; color: #e5e5e8; font-size: 10px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
         copy-ta := TouchArea { mouse-cursor: pointer; clicked => { setup-copy.select-all(); setup-copy.copy(); Studio.ai-apps-copy(); } }
+    }
+    // Connect hyperjam (spec 032): turns AI apps on, allows hyperjam and copies its setup. Search
+    // finds it through the AI apps row's keywords (settings_search.rs).
+    hyperjam-copy := TextInput { x: 0; y: 0; width: 0; height: 0; text: Studio.ai-apps-hyperjam-setup; read-only: true; color: transparent; }
+    Rectangle {
+        x: root.sw-x - 8.5px - 76px - 6px - 100px; y: 449.8px; width: 100px; height: 17.25px; border-radius: 8.6px;
+        background: hyperjam-ta.has-hover ? #3b62f6 : #2752f5;
+        accessible-role: button; accessible-label: "Connect hyperjam";
+        Text { text: Studio.ai-apps-hyperjam-copied ? "Copied" : "Connect hyperjam"; color: #ffffff; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+        hyperjam-ta := TouchArea { mouse-cursor: pointer; clicked => { hyperjam-copy.select-all(); hyperjam-copy.copy(); Studio.ai-apps-connect-hyperjam(); } }
     }
     Text {
         x: 20.5px; y: 470.4px; width: root.width - 41px; height: 12px; text: Studio.ai-apps-status;
@@ -703,7 +713,8 @@ component DownloadsPage inherits Rectangle {
 }
 
 // Settings › Privacy (spec 018, roadmap G14). Send crash reports works (src/crash.rs, saved in
-// the preferences); Usage tracking stays off and disabled, because Device collects nothing.
+// the preferences); Usage tracking stays off and disabled, because the app collects nothing.
+// Below them, About wav0 Studio: the AGPL notice of modification (spec 032).
 component PrivacyPage inherits Rectangle {
     property <length> sw-x: root.width - 20.5px - 22.5px;
     FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "Privacy"; font-size: 17.25px; font-weight: 700; }
@@ -719,8 +730,17 @@ component PrivacyPage inherits Rectangle {
     Switch { x: root.sw-x; y: 117px; on: false; enabled: false; label: "Usage tracking"; }
     Text {
         x: 20.5px; y: 132px; width: root.width - 41px - 40px; height: 14px;
-        text: "Device doesn't collect any usage data, so there is nothing to turn on."; color: Tokens.text-tertiary;
+        text: "wav0 Studio doesn't collect any usage data, so there is nothing to turn on."; color: Tokens.text-tertiary;
         font-size: 9.5px; vertical-alignment: center; overflow: elide;
+    }
+    Rectangle { x: 20.5px; y: 160px; width: root.width - 41px; height: 0.75px; background: #2c2d30; }
+    SearchHit { y: 170px; width: root.width - 24px; height: 60px; label: "About wav0 Studio"; }
+    RowLabel { x: 20.5px; y: 175px; text: "About wav0 Studio"; }
+    Text {
+        x: 20.5px; y: 192px; width: root.width - 41px; height: 36px;
+        text: "wav0 Studio is a modified version of Device (github.com/devicedaw/device), licensed under the GNU AGPL v3 or later. Source: github.com/op0ai/wav0";
+        color: Tokens.text-tertiary; font-size: 9.5px; wrap: word-wrap;
+        accessible-role: AccessibleRole.text; accessible-label: self.text;
     }
 }
 

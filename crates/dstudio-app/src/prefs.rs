@@ -2,9 +2,9 @@
 //! project state (docs/adr/0002-recording.md), so it lives in a small JSON file
 //! in the user's app-config directory, never in a project:
 //!
-//! - macOS: `~/Library/Application Support/Device Studio/preferences.json`
-//! - Linux: `$XDG_CONFIG_HOME/device-studio/preferences.json` (or `~/.config/...`)
-//! - Windows: `%APPDATA%\Device Studio\preferences.json`
+//! - macOS: `~/Library/Application Support/wav0 Studio/preferences.json`
+//! - Linux: `$XDG_CONFIG_HOME/wav0-studio/preferences.json` (or `~/.config/...`)
+//! - Windows: `%APPDATA%\wav0 Studio\preferences.json`
 //!
 //! `DSTUDIO_PREFS_PATH` overrides the location. `--self-test` and the
 //! `--state`/`--screenshot` runs never read or write this file.
@@ -114,7 +114,7 @@ pub struct Preferences {
     /// (its header button), instead of the timeline row only.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub assistant_full: bool,
-    /// Settings › General › Let AI apps control Device (spec 023): the MCP server is on.
+    /// Settings › General › Let AI apps control wav0 Studio (spec 023): the MCP server is on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ai_apps: bool,
     /// AI apps (their MCP client names) the user allowed to change projects.
@@ -150,7 +150,7 @@ pub struct Preferences {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub shortcuts: std::collections::BTreeMap<String, Vec<String>>,
     /// Settings › Shortcuts › Preset: the other DAW whose keys the keymap starts from
-    /// (`shortcut_presets::PRESETS`; empty = Device Studio's own). `shortcuts` holds the
+    /// (`shortcut_presets::PRESETS`; empty = wav0 Studio's own). `shortcuts` holds the
     /// changes on top of it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub shortcut_preset: String,
@@ -218,7 +218,7 @@ pub struct GeneralPrefs {
     /// Plugin windows: keep plugin windows above the main window.
     pub plugin_windows_on_top: bool,
     /// Projects › Projects folder: where Save starts and what the browser's Projects tab lists.
-    /// None is the default folder (~/Documents/Device Studio).
+    /// None is the default folder (~/Documents/wav0 Studio).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub projects_folder: Option<std::path::PathBuf>,
     /// Timeline annotations: moving, resizing, adding or deleting a marker moves the clips and
@@ -255,7 +255,7 @@ fn is_zero(v: &f32) -> bool {
 /// The app's support directory (see the module docs), shared by the preferences
 /// file and the plugin scan cache.
 pub fn support_dir() -> Option<PathBuf> {
-    support_dir_named("Device Studio", "device-studio")
+    support_dir_named("wav0 Studio", "wav0-studio")
 }
 
 fn support_dir_named(name: &str, linux_name: &str) -> Option<PathBuf> {
@@ -278,7 +278,7 @@ pub fn default_path() -> Option<PathBuf> {
 }
 
 /// Plugin scan cache (`dstudio_engine::scan_plugins`), next to the preferences:
-/// `~/Library/Application Support/Device Studio/plugin-cache.json` on macOS.
+/// `~/Library/Application Support/wav0 Studio/plugin-cache.json` on macOS.
 /// `DSTUDIO_PLUGIN_CACHE` overrides the location.
 pub fn plugin_cache_path() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("DSTUDIO_PLUGIN_CACHE") {
@@ -364,7 +364,7 @@ mod tests {
         assert!(loaded.midi.disabled_inputs.is_empty(), "MIDI inputs default to on");
         assert!(loaded.plugin_folders.is_empty(), "files without custom plugin folders have none");
         assert!(loaded.shortcuts.is_empty(), "files without shortcut changes keep the defaults");
-        assert!(loaded.shortcut_preset.is_empty(), "files without a preset use Device Studio's keys");
+        assert!(loaded.shortcut_preset.is_empty(), "files without a preset use wav0 Studio's keys");
         assert_eq!(loaded.count_in_bars, 0, "files without a count-in record straight away");
         assert!(!loaded.crash_reports_off, "files without the Privacy switch send crash reports");
         assert_eq!(loaded.general.projects_folder, None, "files without a projects folder use the default one");

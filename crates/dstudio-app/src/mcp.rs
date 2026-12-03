@@ -1,11 +1,14 @@
-//! Control Device from AI apps over the Model Context Protocol (spec 023).
+//! Control wav0 Studio from AI apps over the Model Context Protocol (spec 023), and connect a
+//! hyperjam to it in one step (spec 032, [Controller::mcp_connect_hyperjam]).
 //!
 //! Two halves in one executable:
 //!
 //! * **Relay** (`device-studio mcp`): what an AI app such as Claude Desktop starts. It speaks MCP
 //!   (JSON-RPC 2.0, one message per line) on stdin/stdout, answers `initialize` and `tools/list`
-//!   itself, and forwards each `tools/call` to the running Device. It opens no window.
-//! * **Server** (inside the app, Settings › General › Let AI apps control Device): a loopback TCP
+//!   itself, and forwards each `tools/call` to the running app. It opens no window.
+//!   `device-studio mcp --client <name>` pins the client name the relay sends in its hello
+//!   (the hyperjam setup passes `--client hyperjam`); without it the name comes from `initialize`.
+//! * **Server** (inside the app, Settings › General › Let AI apps control wav0 Studio): a loopback TCP
 //!   listener. A connection first sends `{"secret", "client"}`; the secret is the one in the
 //!   discovery file ([discovery_path], 0600 on macOS and Linux), so only programs that can read
 //!   this user's files get in. Each call is handed to the UI thread as [JobResult::Mcp] and
@@ -39,8 +42,13 @@ const MAX_HELLO_BYTES: usize = 16 * 1024;
 const MAX_CALL_BYTES: usize = 1024 * 1024;
 /// How long an unauthenticated socket has to finish sending its hello line.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
-const NOT_RUNNING: &str =
-    "Device isn't reachable. Open Device and turn on Settings › General › Let AI apps control Device, then try again.";
+const NOT_RUNNING: &str = "wav0 Studio isn't reachable. Open wav0 Studio and turn on Settings › General › Let AI apps control \
+     wav0 Studio, then try again.";
+/// The MCP client name of a hyperjam (spec 032): Settings › General › Connect hyperjam allows it
+/// up front, and its setup snippet starts the relay with `--client hyperjam`.
+pub const HYPERJAM: &str = "hyperjam";
+/// The key AI apps file the relay under in their `mcpServers` config.
+const SERVER_KEY: &str = "wav0-studio";
 
 /// The discovery file: where the running app writes its port and secret.
 /// `DSTUDIO_MCP_FILE` overrides it (tests).
@@ -76,7 +84,7 @@ pub fn tools() -> Value {
     json!([
         {
             "name": "get_project",
-            "description": "The open Device project: tempo, time signature, tracks with their clips, MIDI notes, \
+            "description": "The open wav0 Studio project: tempo, time signature, tracks with their clips, MIDI notes, \
                 devices (effects and instrument, with changed parameters), sends and the project's audio files. \
                 Positions are ticks (960 per quarter note). `next_id_hint` is the id the next new object gets. \
                 Read this before apply_actions so you use real ids.",
@@ -105,10 +113,10 @@ pub fn tools() -> Value {
                 (\"AI App Edit\"); if any action is invalid nothing changes and the error says which one. \
                 To refer to a track or clip you create in the same call, give it the id `next_id_hint` from \
                 get_project (then +1 for each further new object) instead of 0. `highlight` points at a control \
-                in Device's window; `explain` is ignored here (say it to the user yourself).",
+                in wav0 Studio's window; `explain` is ignored here (say it to the user yourself).",
             "inputSchema": {"type": "object", "required": ["actions"], "properties": {"actions": actions}},
         },
-        {"name": "undo", "description": "Undo the last change in Device (any change, not only yours).", "inputSchema": empty},
+        {"name": "undo", "description": "Undo the last change in wav0 Studio (any change, not only yours).", "inputSchema": empty},
         {"name": "redo", "description": "Redo the last undone change.", "inputSchema": empty},
         {
             "name": "transport",
@@ -118,28 +126,57 @@ pub fn tools() -> Value {
     ])
 }
 
+fn app_exe() -> String {
+    std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "device-studio".into())
+}
+
 /// The Claude Desktop (and Cursor, Claude Code...) config entry that starts the relay.
 pub fn setup_snippet() -> String {
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "device-studio".into());
-    serde_json::to_string_pretty(&json!({"mcpServers": {"device": {"command": exe, "args": ["mcp"]}}})).unwrap_or_default()
+    serde_json::to_string_pretty(&json!({"mcpServers": {SERVER_KEY: {"command": app_exe(), "args": ["mcp"]}}})).unwrap_or_default()
+}
+
+/// Settings › General › Connect hyperjam (spec 032): the same relay, told to introduce itself as
+/// `hyperjam`, which that button has already allowed.
+pub fn hyperjam_snippet() -> String {
+    serde_json::to_string_pretty(&json!({"mcpServers": {SERVER_KEY: {"command": app_exe(), "args": ["mcp", "--client", HYPERJAM]}}}))
+        .unwrap_or_default()
+}
+
+/// A client name as the app shows and remembers it: no control characters, at most 60 characters.
+fn clean_client(name: &str) -> String {
+    name.chars().filter(|c| !c.is_control()).take(60).collect()
+}
+
+/// `--client <name>` among the relay's arguments (those after `mcp`), if given and not blank.
+pub fn pinned_client(args: &[String]) -> Option<String> {
+    let i = args.iter().position(|a| a == "--client")?;
+    Some(clean_client(args.get(i + 1)?.trim())).filter(|c| !c.is_empty())
 }
 
 // ---------------------------------------------------------------- relay (device-studio mcp)
 
-/// One MCP message in, at most one out. `call` forwards a `tools/call` to the app.
-pub fn relay_message(msg: &Value, client: &mut String, call: &mut dyn FnMut(&str, &str, &Value) -> Result<Value, String>) -> Option<Value> {
+/// One MCP message in, at most one out. `call` forwards a `tools/call` to the app. A `pinned`
+/// client name (`--client`) is kept even when `initialize` names another.
+pub fn relay_message(
+    msg: &Value,
+    client: &mut String,
+    pinned: bool,
+    call: &mut dyn FnMut(&str, &str, &Value) -> Result<Value, String>,
+) -> Option<Value> {
     let id = msg.get("id").cloned()?; // notifications get no answer
     let method = msg.get("method").and_then(Value::as_str).unwrap_or("");
     let result = match method {
         "initialize" => {
-            if let Some(name) = msg.pointer("/params/clientInfo/name").and_then(Value::as_str) {
-                *client = name.chars().filter(|c| !c.is_control()).take(60).collect();
+            if let Some(name) = msg.pointer("/params/clientInfo/name").and_then(Value::as_str)
+                && !pinned
+            {
+                *client = clean_client(name);
             }
             json!({
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "device", "title": "Device", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Device is a digital audio workstation. Call get_project first, then apply_actions to edit.",
+                "serverInfo": {"name": SERVER_KEY, "title": "wav0 Studio", "version": env!("CARGO_PKG_VERSION")},
+                "instructions": "wav0 Studio is a digital audio workstation. Call get_project first, then apply_actions to edit.",
             })
         }
         "ping" => json!({}),
@@ -197,11 +234,13 @@ fn connect(client: &str) -> Result<(TcpStream, BufReader<TcpStream>), String> {
     Ok((s, r))
 }
 
-/// `device-studio mcp`: relay MCP on stdin/stdout until stdin closes. Returns the exit code.
-pub fn run_relay() -> i32 {
+/// `device-studio mcp [--client <name>]`: relay MCP on stdin/stdout until stdin closes.
+/// `args` are the arguments after `mcp`. Returns the exit code.
+pub fn run_relay(args: &[String]) -> i32 {
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
-    let mut client = String::from("AI app");
+    let pinned = pinned_client(args);
+    let mut client = pinned.clone().unwrap_or_else(|| String::from("AI app"));
     let mut link = AppLink(None);
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
@@ -209,7 +248,7 @@ pub fn run_relay() -> i32 {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(&line) {
-            Ok(msg) => relay_message(&msg, &mut client, &mut |c, n, a| link.call(c, n, a)),
+            Ok(msg) => relay_message(&msg, &mut client, pinned.is_some(), &mut |c, n, a| link.call(c, n, a)),
             Err(e) => Some(json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": e.to_string()}})),
         };
         if let Some(reply) = reply
@@ -424,7 +463,7 @@ fn serve(s: TcpStream, jobs: &Sender<JobResult>, secret: &str, stop: &AtomicBool
     let hello_line = match read_line_limited(&mut r, limits.max_hello_bytes, stop, Some(Instant::now() + limits.hello_timeout)) {
         LineRead::Ok(l) => l,
         LineRead::TooLong => {
-            let _ = writeln!(w, "{}", json!({"error": "Device refused the connection."}));
+            let _ = writeln!(w, "{}", json!({"error": "wav0 Studio refused the connection."}));
             let _ = w.shutdown(Shutdown::Both);
             return;
         }
@@ -435,7 +474,7 @@ fn serve(s: TcpStream, jobs: &Sender<JobResult>, secret: &str, stop: &AtomicBool
     };
     let hello: Value = serde_json::from_str(&hello_line).unwrap_or(Value::Null);
     if !hello.get("secret").and_then(Value::as_str).is_some_and(|got| same_secret(got, secret)) {
-        let _ = writeln!(w, "{}", json!({"error": "Device refused the connection."}));
+        let _ = writeln!(w, "{}", json!({"error": "wav0 Studio refused the connection."}));
         let _ = w.shutdown(Shutdown::Both);
         return;
     }
@@ -461,7 +500,8 @@ fn serve(s: TcpStream, jobs: &Sender<JobResult>, secret: &str, stop: &AtomicBool
         let answer = if jobs.send(JobResult::Mcp(call)).is_err() {
             Err(NOT_RUNNING.to_string())
         } else {
-            rx.recv_timeout(CALL_TIMEOUT).unwrap_or_else(|_| Err("Device didn't answer in time. Is a dialog open in Device?".into()))
+            rx.recv_timeout(CALL_TIMEOUT)
+                .unwrap_or_else(|_| Err("wav0 Studio didn't answer in time. Is a dialog open in wav0 Studio?".into()))
         };
         let out = match answer {
             Ok(v) => json!({"ok": v}),
@@ -487,6 +527,8 @@ pub struct McpState {
     pub last_client: Option<String>,
     /// Settings › General › Copy setup was pressed (the "Copied" note).
     pub copied: bool,
+    /// Settings › General › Connect hyperjam was pressed (its "Copied" note).
+    pub hyperjam_copied: bool,
 }
 
 impl Controller {
@@ -515,9 +557,28 @@ impl Controller {
         self.ui_dirty = true;
     }
 
+    /// Settings › General › Connect hyperjam (spec 032): turn the server on, allow `hyperjam`
+    /// so it is never asked "Allow?", and note that its setup was copied (the UI copies it).
+    /// Loopback only and the same per-install secret as every other AI app.
+    pub fn mcp_connect_hyperjam(&mut self) {
+        self.settings.prefs.ai_apps = true;
+        if !self.settings.prefs.ai_apps_allowed.iter().any(|c| c == HYPERJAM) {
+            self.settings.prefs.ai_apps_allowed.push(HYPERJAM.into());
+        }
+        self.mcp.denied.retain(|c| c != HYPERJAM);
+        self.save_prefs();
+        self.mcp_sync();
+        self.mcp.hyperjam_copied = true;
+        if self.mcp.server.is_some() {
+            self.set_status("Copied the hyperjam setup. Paste it into your hyperjam's MCP servers.", 6);
+        }
+        self.ui_dirty = true;
+    }
+
     /// The line under the switch.
     pub fn mcp_status_text(&self) -> String {
         match (&self.mcp.server, &self.mcp.last_client) {
+            (Some(_), Some(app)) if app == HYPERJAM => "On. hyperjam connected.".into(),
             (None, _) if self.settings.prefs.ai_apps => "Couldn't start; turn it off and on again.".into(),
             (None, _) => "AI apps such as Claude Desktop can read and edit your project once this is on.".into(),
             (Some(_), Some(app)) => format!("On. Last used by {app}."),
@@ -525,7 +586,7 @@ impl Controller {
         }
     }
 
-    /// Settings › General › Let AI apps control Device.
+    /// Settings › General › Let AI apps control wav0 Studio.
     /// Turning AI control off clears remembered client approvals so any future
     /// session re-prompts before applying edits.
     pub fn mcp_toggle(&mut self) {
@@ -547,7 +608,7 @@ impl Controller {
         if self.mcp.server.is_none() {
             let _ = call.reply.send(Err(NOT_RUNNING.into()));
         } else if self.mcp.denied.contains(&call.client) {
-            let _ = call.reply.send(Err(format!("You chose not to let {} change projects in Device this session.", call.client)));
+            let _ = call.reply.send(Err(format!("You chose not to let {} change projects in wav0 Studio this session.", call.client)));
         } else if self.settings.prefs.ai_apps_allowed.contains(&call.client) {
             let r = self.mcp_handle(&call.name, &call.args);
             let _ = call.reply.send(r);
@@ -555,7 +616,7 @@ impl Controller {
             match &mut self.mcp.asking {
                 Some((client, calls)) if *client == call.client => calls.push(call),
                 Some(_) => {
-                    let _ = call.reply.send(Err("Device is asking about another app; try again in a moment.".into()));
+                    let _ = call.reply.send(Err("wav0 Studio is asking about another app; try again in a moment.".into()));
                 }
                 None => self.mcp.asking = Some((call.client.clone(), vec![call])),
             }
@@ -574,7 +635,7 @@ impl Controller {
             }
         } else {
             for c in &calls {
-                let _ = c.reply.send(Err(format!("You chose not to let {client} change projects in Device.")));
+                let _ = c.reply.send(Err(format!("You chose not to let {client} change projects in wav0 Studio.")));
             }
             self.mcp.denied.push(client);
         }
@@ -592,7 +653,7 @@ impl Controller {
             "get_builtin_devices" => Ok(builtin_devices(args)),
             "apply_actions" => {
                 if self.midi_in.pass.is_some() || self.rec.recording {
-                    return Err("Device is recording; try again when it stops.".into());
+                    return Err("wav0 Studio is recording; try again when it stops.".into());
                 }
                 let actions = args.get("actions").cloned().unwrap_or(json!([]));
                 let turn = assistant::parse_turn(&json!({"actions": actions}).to_string()).map_err(|e| match e {
@@ -641,7 +702,7 @@ impl Controller {
                 }
                 Ok(json!({"playing": self.engine.transport().playing}))
             }
-            other => Err(format!("Device has no tool {other:?}")),
+            other => Err(format!("wav0 Studio has no tool {other:?}")),
         }
     }
 }
@@ -658,15 +719,15 @@ mod tests {
     fn the_relay_answers_the_handshake_and_lists_tools_without_the_app() {
         let mut client = String::new();
         let mut never = |_: &str, _: &str, _: &Value| -> Result<Value, String> { panic!("no call expected") };
-        let init =
-            relay_message(&rpc(1, "initialize", json!({"clientInfo": {"name": "Claude Desktop"}})), &mut client, &mut never).unwrap();
+        let init = relay_message(&rpc(1, "initialize", json!({"clientInfo": {"name": "Claude Desktop"}})), &mut client, false, &mut never)
+            .unwrap();
         assert_eq!(init["result"]["capabilities"]["tools"], json!({}));
         assert_eq!(client, "Claude Desktop");
-        assert!(relay_message(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), &mut client, &mut never).is_none());
-        let list = relay_message(&rpc(2, "tools/list", json!({})), &mut client, &mut never).unwrap();
+        assert!(relay_message(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), &mut client, false, &mut never).is_none());
+        let list = relay_message(&rpc(2, "tools/list", json!({})), &mut client, false, &mut never).unwrap();
         let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["get_project", "get_builtin_devices", "apply_actions", "undo", "redo", "transport"]);
-        let bad = relay_message(&rpc(3, "resources/list", json!({})), &mut client, &mut never).unwrap();
+        let bad = relay_message(&rpc(3, "resources/list", json!({})), &mut client, false, &mut never).unwrap();
         assert_eq!(bad["error"]["code"], -32601);
     }
 
@@ -688,9 +749,10 @@ mod tests {
     fn a_tool_error_is_a_result_the_ai_app_can_read() {
         let mut client = "x".to_string();
         let mut down = |_: &str, _: &str, _: &Value| -> Result<Value, String> { Err(NOT_RUNNING.into()) };
-        let r = relay_message(&rpc(4, "tools/call", json!({"name": "get_project", "arguments": {}})), &mut client, &mut down).unwrap();
+        let r =
+            relay_message(&rpc(4, "tools/call", json!({"name": "get_project", "arguments": {}})), &mut client, false, &mut down).unwrap();
         assert_eq!(r["result"]["isError"], true);
-        assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("Let AI apps control Device"));
+        assert!(r["result"]["content"][0]["text"].as_str().unwrap().contains("Let AI apps control wav0 Studio"));
     }
 
     #[test]
@@ -733,7 +795,69 @@ mod tests {
     #[test]
     fn the_setup_snippet_starts_the_relay() {
         let v: Value = serde_json::from_str(&setup_snippet()).unwrap();
-        assert_eq!(v["mcpServers"]["device"]["args"], json!(["mcp"]));
+        assert_eq!(v["mcpServers"]["wav0-studio"]["args"], json!(["mcp"]));
+    }
+
+    #[test]
+    fn the_hyperjam_snippet_starts_the_relay_as_hyperjam() {
+        let v: Value = serde_json::from_str(&hyperjam_snippet()).unwrap();
+        let entry = &v["mcpServers"]["wav0-studio"];
+        assert_eq!(entry["command"], serde_json::from_str::<Value>(&setup_snippet()).unwrap()["mcpServers"]["wav0-studio"]["command"]);
+        let args: Vec<String> = entry["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect();
+        assert_eq!(args, ["mcp", "--client", "hyperjam"]);
+        assert_eq!(pinned_client(&args[1..]).as_deref(), Some(HYPERJAM), "the relay reads back the name the snippet gives it");
+    }
+
+    #[test]
+    fn a_pinned_client_name_survives_initialize() {
+        assert_eq!(pinned_client(&[]), None);
+        assert_eq!(pinned_client(&["--client".into()]), None);
+        assert_eq!(pinned_client(&["--client".into(), "  ".into()]), None);
+        assert_eq!(pinned_client(&["--client".into(), "hyper\u{7}jam".into()]).as_deref(), Some("hyperjam"));
+        let mut never = |_: &str, _: &str, _: &Value| -> Result<Value, String> { panic!("no call expected") };
+        let init = rpc(1, "initialize", json!({"clientInfo": {"name": "some-mcp-client"}}));
+        let mut client = HYPERJAM.to_string();
+        relay_message(&init, &mut client, true, &mut never).unwrap();
+        assert_eq!(client, HYPERJAM);
+        relay_message(&init, &mut client, false, &mut never).unwrap();
+        assert_eq!(client, "some-mcp-client");
+        // The pinned name is what reaches the app with each call (and so in the hello).
+        let mut seen = String::new();
+        let mut record = |c: &str, _: &str, _: &Value| -> Result<Value, String> {
+            seen = c.to_string();
+            Ok(json!({}))
+        };
+        let mut client = HYPERJAM.to_string();
+        relay_message(&init, &mut client, true, &mut record).unwrap();
+        relay_message(&rpc(2, "tools/call", json!({"name": "get_project", "arguments": {}})), &mut client, true, &mut record).unwrap();
+        assert_eq!(seen, HYPERJAM);
+    }
+
+    #[test]
+    fn connect_hyperjam_turns_the_server_on_and_allows_hyperjam_without_asking() {
+        let file = std::env::temp_dir().join(format!("dstudio-mcp-hyperjam-{}.json", std::process::id()));
+        // The discovery file goes to a temp path, not the real support folder. (A test Controller
+        // has no preferences path, so nothing is saved.)
+        // SAFETY: no other test reads or writes DSTUDIO_MCP_FILE.
+        unsafe { std::env::set_var("DSTUDIO_MCP_FILE", &file) };
+        let engine = Arc::new(dstudio_engine::Engine::new(dstudio_engine::Config::default()).unwrap());
+        let mut c = Controller::new(engine, dstudio_core::Project::default());
+        c.settings.prefs.ai_apps = false;
+        c.mcp.denied.push(HYPERJAM.into());
+        c.mcp_connect_hyperjam();
+        c.mcp_connect_hyperjam(); // pressing it twice allows hyperjam once
+        assert!(c.settings.prefs.ai_apps);
+        assert!(c.mcp.server.is_some(), "the loopback server is running");
+        assert_eq!(c.settings.prefs.ai_apps_allowed, [HYPERJAM]);
+        assert!(c.mcp.hyperjam_copied);
+        assert_eq!(c.mcp_status_text(), "On. Waiting for an AI app; Copy setup gives it what it needs.");
+        let (tx, rx) = mpsc::channel();
+        c.mcp_call(McpCall { client: HYPERJAM.into(), name: "get_project".into(), args: json!({}), reply: tx });
+        assert!(c.mcp.asking.is_none(), "hyperjam is not asked Allow?");
+        assert!(rx.recv().unwrap().is_ok());
+        assert_eq!(c.mcp_status_text(), "On. hyperjam connected.");
+        c.mcp.server = None;
+        assert!(!file.exists(), "stopping the server removes the discovery file");
     }
 
     #[test]

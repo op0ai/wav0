@@ -186,7 +186,7 @@ impl Controller {
         }
         let src = self.settings.prefs.voice.source();
         if !self.engine.set_voice_capture(Some((src.channel, src.stereo))) {
-            self.set_status("Device couldn't start listening: not enough memory", 6);
+            self.set_status("wav0 Studio couldn't start listening: not enough memory", 6);
             return;
         }
         let rate = self.engine.sample_rate().round().max(1.0) as u32;
@@ -210,7 +210,7 @@ impl Controller {
             return;
         }
         if take.samples.is_empty() {
-            self.set_status("Device couldn't hear an audio input. Choose one in Settings › Audio.", 6);
+            self.set_status("wav0 Studio couldn't hear an audio input. Choose one in Settings › Audio.", 6);
             return;
         }
         if take.silent() {
@@ -292,7 +292,7 @@ impl Controller {
             return;
         }
         let Some(path) = self.speech_model_path() else {
-            self.voice.download_error = Some("Device can't find a folder for downloads on this computer.".into());
+            self.voice.download_error = Some("wav0 Studio can't find a folder for downloads on this computer.".into());
             self.ui_dirty = true;
             return;
         };

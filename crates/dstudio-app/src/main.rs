@@ -1797,7 +1797,8 @@ fn suppress_appkit_menu_items() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     // `device-studio mcp`: the relay an AI app starts (src/mcp.rs). No window, no audio.
     if std::env::args().nth(1).as_deref() == Some("mcp") {
-        exit_now(mcp::run_relay());
+        let rest: Vec<String> = std::env::args().skip(2).collect();
+        exit_now(mcp::run_relay(&rest));
     }
     let args = parse_args()?;
     #[cfg(target_os = "macos")]
@@ -3552,6 +3553,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }));
     on!(on_general_toggle, |c, i: i32| c.general_toggle(i));
     on!(on_ai_apps_copy, |c| c.mcp_copied());
+    on!(on_ai_apps_connect_hyperjam, |c| c.mcp_connect_hyperjam());
     on!(on_mcp_answer, |c, allow: bool| c.mcp_answer(allow));
     on!(on_privacy_toggle_crash_reports, |c| c.privacy_toggle_crash_reports());
     {
