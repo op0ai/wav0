@@ -1,0 +1,14 @@
+site/worker.js
+  h_13704f8615b072 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b534727251a21150c37da932eff2bbfa309e22ea",
+  "prompts": {},
+  "humans": {
+    "h_13704f8615b072": {
+      "author": "Arth Tyagi <onarth@icloud.com>"
+    }
+  }
+}
