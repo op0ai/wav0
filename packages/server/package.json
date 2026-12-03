@@ -7,7 +7,7 @@
 		"deploy": "bunx convex deploy --cmd='cd ../../apps/web && next build --turbopack'"
 	},
 	"author": "",
-	"license": "ISC",
+	"license": "AGPL-3.0-only",
 	"description": "",
 	"devDependencies": {
 		"@types/node": "^24.3.0",
