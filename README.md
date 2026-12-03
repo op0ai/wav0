@@ -1,30 +1,41 @@
-<!-- Keep this README current: see "Keeping this README up to date" under Development. -->
+<!-- wav0 Studio: the section below is op0's; everything from "What is Device?" on is upstream's README. -->
 
-<div align="center">
+# wav0 Studio
 
-<h1><img alt="Device. Your studio. No subscription. An open-source DAW with a C++ engine and a GPU-drawn interface, for macOS, Windows and Linux, hosting AU, VST3 and CLAP, with 44 built-in devices." src="docs/assets/art/hero.png" width="100%"></h1>
+**wav0 Studio** is op0's music studio: a full desktop DAW for macOS, Windows and Linux that your
+hyperjam can drive. It is a modified version of [Device](https://github.com/devicedaw/device), the
+open-source DAW, and like Device it is free software under the
+[GNU Affero General Public License v3 or later](LICENSE). Source: [github.com/op0ai/wav0](https://github.com/op0ai/wav0).
 
-<p>
-  <a href="https://github.com/devicedaw/device/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/devicedaw/device/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/devicedaw/device/actions/workflows/perf.yml"><img alt="Performance" src="https://github.com/devicedaw/device/actions/workflows/perf.yml/badge.svg?branch=main"></a>
-  <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-e0a84b?style=flat-square">
-  <img alt="Platforms: macOS, Windows, Linux" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-4b8be0?style=flat-square">
-  <img alt="Engine: C++23" src="https://img.shields.io/badge/engine-C%2B%2B23-6e6e6e?style=flat-square">
-  <img alt="App: Rust 2024" src="https://img.shields.io/badge/app-Rust%202024-b7410e?style=flat-square">
-  <a href="LICENSE"><img alt="License: AGPL-3.0-or-later" src="https://img.shields.io/badge/license-AGPL--3.0--or--later-4b8be0?style=flat-square"></a>
-</p>
+What wav0 Studio adds to Device (the full list is under "wav0 Studio" in [CHANGELOG.md](CHANGELOG.md)):
 
-<p>
-  <a href="https://devicedaw.github.io/"><b>Website</b></a> ·
-  <a href="#build-from-source"><b>Build</b></a> ·
-  <a href="docs/architecture.md"><b>Architecture</b></a> ·
-  <a href="docs/devices.md"><b>Devices</b></a> ·
-  <a href="PROGRESS.md"><b>Progress</b></a>
-</p>
+- **Connect hyperjam.** Settings › General › Assistant › **Connect hyperjam** turns on the local MCP
+  server, lets your hyperjam edit without an "Allow?" prompt, and copies a setup snippet to paste
+  into your hyperjam's MCP servers. It runs over loopback only, with the same per-install secret
+  as any other AI app ([spec 032](specs/032-connect-hyperjam/README.md)).
+- Its own name, icon, bundle id (`app.wav0.studio`) and settings folder, so it installs beside Device
+  without sharing preferences.
 
-</div>
+### Build wav0 Studio
+
+You need [Rust](https://rustup.rs/) 1.90 or newer, CMake 3.25 or newer, Ninja, and a C++23 compiler (Apple clang,
+Visual Studio 2022 or GCC 13). On Linux, install the packages listed in the [build guide](docs/building.md#linux)
+first. The first build downloads the CLAP headers and the VST3 SDK.
+
+```sh
+git clone https://github.com/op0ai/wav0.git
+cd wav0
+cargo run --release -p dstudio-app -- --demo
+tools/macos-bundle.sh            # macOS: wraps the build in "wav0 Studio.app"
+```
+
+The executable keeps Device's name, `device-studio` (`device-studio mcp` is the relay AI apps start),
+and the crates keep their `dstudio-*` names, to keep wav0 Studio easy to rebase on Device.
+[docs/building.md](docs/building.md) has the details for each system.
 
 ---
+
+The rest of this README is Device's own and describes the upstream project.
 
 ## What is Device?
 
