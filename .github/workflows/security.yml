@@ -1,0 +1,86 @@
+name: Security
+
+# Supply-chain checks that need no secrets and no external service beyond GitHub:
+#
+#   Dependency review (pull requests): GitHub's dependency graph compares the pull request's
+#     Cargo.lock and workflow actions with the base and fails when the change adds a
+#     dependency with a known vulnerability of moderate severity or worse.
+#   RustSec advisories (weekly, and when Cargo.lock changes): `cargo audit` checks every
+#     crate in Cargo.lock against the RustSec advisory database and fails on a vulnerability.
+#     Unmaintained or yanked crates are listed as warnings. A new advisory can appear without
+#     any commit, which is why it also runs on a schedule.
+#
+# Neither is a required check. A failure on main shows in the Actions tab; a failed scheduled run
+# also opens (or comments on) a `ci-nightly` issue, which the next passing scheduled run closes.
+
+on:
+  pull_request:
+    paths:
+      - 'Cargo.lock'
+      - '**/Cargo.toml'
+      - '.github/workflows/**'
+  push:
+    branches: [main]
+    paths:
+      - 'Cargo.lock'
+      - '.github/workflows/security.yml'
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+
+  rustsec:
+    name: RustSec advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain (stable)
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked --version 0.22.2
+      - name: cargo audit
+        run: cargo audit --file Cargo.lock
+
+  scheduled-failure:
+    name: Report the scheduled run
+    needs: rustsec
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository == 'devicedaw/device' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # list the run's failed jobs
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+      - name: Open, comment on or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          TITLE: Weekly security check failed
+        run: tools/ci/scheduled-run-issue.sh

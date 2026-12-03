@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Device architecture</title>
+<link rel="stylesheet" href="art.css">
+<style>
+  .arch { width: 1200px; height: 576px; }
+  .arch .stack { position: absolute; left: 64px; top: 64px; width: 620px; display: flex; flex-direction: column; }
+  .layer { display: flex; align-items: center; gap: 20px; height: 112px; padding: 0 26px; border-radius: 14px;
+    background: var(--raised); border: 1px solid #303136; }
+  .layer .swatch { width: 6px; align-self: stretch; margin: 22px 0; border-radius: 3px; }
+  .layer .body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .layer b { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .layer span { font-size: 17px; color: var(--text-2); }
+  .layer code { margin-left: auto; font: 500 14px/1 "Inter", sans-serif; color: var(--text-3); white-space: nowrap; }
+  .link { display: flex; align-items: center; gap: 14px; height: 56px; padding-left: 50px; font-size: 15px; font-weight: 500; color: var(--text-3); }
+  .link svg { flex: none; }
+  .arch .stat { position: absolute; left: 748px; top: 64px; right: 64px; bottom: 64px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+  .stat .big { font-size: 112px; line-height: 1; font-weight: 700; letter-spacing: -0.05em; }
+  .stat .big small { font-size: 52px; letter-spacing: -0.02em; margin-left: 6px; color: var(--text-2); }
+  .stat p { margin: 0; font-size: 20px; line-height: 1.45; color: var(--text-2); }
+  .stat p strong { color: var(--text); font-weight: 600; }
+  .budget { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .budget .track { position: relative; height: 14px; border-radius: 7px; background: #24252a; border: 1px solid #303136; }
+  .budget .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; border-radius: 7px; background: var(--accent); }
+  .budget .legend { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; color: var(--text-3); }
+  .eyebrow { color: var(--accent-text); }
+</style>
+</head>
+<body>
+<div class="art arch">
+  <div class="stack">
+    <div class="layer">
+      <i class="swatch" style="background: var(--audio)"></i>
+      <div class="body"><b>Rust app</b><span>Slint shell, wgpu timeline, piano roll and meters</span></div>
+      <code>dstudio-app</code>
+    </div>
+    <div class="link">
+      <svg width="14" height="22" viewBox="0 0 14 22" aria-hidden="true"><path d="M7 1v19M1 14l6 6 6-6" fill="none" stroke="#6e6f74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Every edit is a validated, invertible command
+    </div>
+    <div class="layer">
+      <i class="swatch" style="background: var(--instrument)"></i>
+      <div class="body"><b>Rust core</b><span>Model, undo and redo, saving</span></div>
+      <code>dstudio-core</code>
+    </div>
+    <div class="link">
+      <svg width="14" height="22" viewBox="0 0 14 22" aria-hidden="true"><path d="M7 1v19M1 14l6 6 6-6" fill="none" stroke="#6e6f74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      An immutable snapshot over a C ABI, swapped in without locks
+    </div>
+    <div class="layer">
+      <i class="swatch" style="background: var(--automation)"></i>
+      <div class="body"><b>C++23 engine</b><span>Core Audio, WASAPI, PipeWire · AU, VST3, CLAP</span></div>
+      <code>engine/</code>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="eyebrow">The audio thread never waits</div>
+    <div class="big">12<small>µs</small></div>
+    <p>to render a 256-frame block of <strong>128 audio tracks</strong> on an Apple silicon Mac: about <strong>0.2%</strong> of the 5.3 ms deadline.</p>
+    <div class="budget">
+      <div class="track"><div class="fill"></div></div>
+      <div class="legend"><span>12 µs used</span><span>5.3 ms budget</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

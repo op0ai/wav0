@@ -1,0 +1,1421 @@
+// Studio global: the single bridge between Rust and the Slint UI, plus the
+// view-model structs. Everything here is pushed from Rust (no authoritative
+// state in the UI); edits leave through the callbacks.
+import { Tokens } from "tokens.slint";
+
+export struct TrackRow {
+    id: int,
+    number: int,
+    // Return tracks (src/routing.rs): lettered A, B, C ... instead of numbered.
+    is-return: bool,
+    letter: string,
+    // Group tracks (src/groups.rs): a group row (fold chevron, no R), its folded state, and
+    // rows of tracks inside a group (indented).
+    is-group: bool,
+    folded: bool,
+    in-group: bool,
+    group-color: color,  // a track in a group: the group's colour (its rail)
+    group-muted: bool,   // a track in a muted group: drawn dimmed
+    pinned: bool,       // drawn in the pinned band above the master row (y relative to it)
+    name: string,
+    instrument: bool,
+    color: color,
+    selected: bool,
+    mute: bool,
+    solo: bool,
+    arm: bool,
+    monitor: bool,
+    volume-pos: float,
+    pan: float,
+    // Automation (src/automation.rs): content y and total height (expanded lanes add rows),
+    // the shown parameter (category + name), its lane state (0 none/inactive, 1 active,
+    // 2 disabled) and colour (the parameter's bright hue, Hue in src/automation.rs),
+    // the "Show N automated lanes" count, and controls following automation.
+    y: length,
+    h: length,
+    // Track row height without its 0.5 pt rule (height scale × 88 px row; src/timeline.rs).
+    row-h: length,
+    auto-cat: string,
+    auto-param: string,
+    auto-state: int,
+    auto-accent: color,
+    auto-count: int,
+    auto-expanded: bool,
+    vol-auto: bool,
+    pan-auto: bool,
+}
+
+// Track-header meter: 0 (silent, below -50 dB) .. 1 (0 dB), clip: reached 0 dB in the last 1.5 s.
+export struct RelinkRow { name: string, was: string }
+export struct TrackLevel { l: float, r: float, clip: bool }
+
+// Value label at the left of an automation row (lane-local). state, accent, dim: as TrackRow.auto-*.
+export struct AutoLabel { x: length, y: length, text: string, state: int, accent: color, dim: color }
+// Expanded automation row in the track header column (content y).
+export struct AutoExtra { track-id: int, index: int, y: length, cat: string, param: string, state: int, accent: color }
+
+export struct RulerLabel { x: length, text: string }
+
+// A tempo point on the ruler (src/tempo_lane.rs): the mark at x, its BPM text from text-x.
+export struct TempoMark { x: length, text-x: length, text: string }
+
+// Section name in the ruler's section lane (src/sections.rs): x and room in lane points, ink per block.
+export struct SectionLabel { x: length, w: length, text: string, ink: color }
+
+// Minimap bar (src/minimap.rs): x and w are fractions of the strip width.
+export struct MiniBar { x: float, w: float, y: length, h: length, color: color }
+
+// Devices minimap tile (src/devminimap.rs): strip-local px; frame draws a chain's frame; glyph is a stroke path in a 24 x 14 box.
+export struct DevTile { x: length, y: length, w: length, h: length, frame: bool, art: string, art-accent: string, bg: color, art-fill: color, ink: color, opacity: float, name: string }
+
+export struct ClipLabel { x: length, y: length, w: length, text: string, selected: bool }
+
+// Browser tree row (Devices tab; src/devices.rs). icon: 0 folder, 1 instrument (keys), 2 effect.
+// expander: 0 none, 1 closed, 2 open. leaf: a device (double-click / drag adds it).
+export struct TreeRow { depth: int, label: string, count: string, icon: int, expander: int, selected: bool, leaf: bool }
+// Browser › Files row (src/files.rs): kind 0 row, 1 group label, 2 note; y and h in list
+// coordinates; glyph 0 folder, 1 audio file, 2 project, 3 audio track, 4 instrument track,
+// 5 MIDI clip; expander 0 none, 1 closed, 2 open.
+export struct FileRow { kind: int, depth: int, y: length, h: length, label: string, detail: string, glyph: int, expander: int, selected: bool }
+// Vertical guide beside an open row's contents (list coordinates).
+export struct FileGuide { x: length, y: length, h: length }
+
+// One plugin card in the bottom-panel device chain (src/devices.rs). x is bottom-panel relative
+// and already includes the chain scroll and a drag offset.
+// ---- built-in device panel (src/device_panel.rs builds these from the DeviceDef) ----
+// Knob cell (card relative x, y). face 1 = soft-knee transfer curve instead of the ring (paths
+// in a 32 x 32 view box); face 2 = On/Off latch (value = state name, norm 0 / 1). origin: the
+// arc's start as a norm. ticks: detent marks across the ring (32 x 32 view box). dim: drawn at
+// 55% (the control has no effect in the current state). latch: an On/Off cluster parameter drawn
+// as a latch cell (value = its text, on = lit); momentary: on only while held; inert: ignores gestures.
+// mod-*: modulation display (src/device_mod.rs): the reach of every source around the set value
+// (lo..hi, 0..1), the live modulated position and the first source's colour.
+export struct PanelKnob {
+    param: int, x: length, y: length, label: string, value: string, norm: float, origin: float, dim: bool, face: int, face-curve: string, face-bend: string, face-unity: string, ticks: string,
+    mod-on: bool, mod-lo: float, mod-hi: float, mod-now: float, mod-color: color, selected: bool, mapped: bool,
+    // Text the value editor starts with (empty = value).
+    edit: string,
+    // Knob cell width (0 = the 62 pt default).
+    cell: length,
+    latch: bool, on: bool, momentary: bool, inert: bool,
+    // Device windows (ui/device_window.slint): ring size 1 = 40 pt, 2 = 48 pt (0 = the card's 32 pt);
+    // x is then the cell's left edge, y the ring's centre and label-y the top of the value line.
+    size: int, label-y: length,
+}
+// One modulation link in a source's target list (LFO targets, macro targets).
+export struct ModTarget { index: int, name: string, amount: string }
+// Modulation / container body of a card (src/device_mod.rs). kind 1 LFO, 2 chain head.
+export struct ModCard {
+    kind: int,
+    targets: [ModTarget], map-armed: bool, slot: int,
+    macro-name: string, macro-open: bool, members: int, collapsed: bool,
+}
+// A chain head's frame around its member cards (bottom-panel relative x).
+export struct ChainFrame { x: length, w: length, armed: bool, color: color, empty-x: length, empty: bool, head: int }
+// Gap between two cards of the device chain (x: its centre, bottom-panel relative, scrolled):
+// the output meter of the device on its left (l / r: 0 silent .. 1 at 0 dB) and the "+" that
+// inserts an effect at that slot.
+export struct ChainGap { x: length, meter: bool, plus: bool, l: float, r: float }
+// Picker row item. kind 0 caption, 1 segmented choice, 2 menu pill (param -1: sidechain, else a
+// choice menu), 3 value box, 4 flexible gap, 5 latch (On/Off parameter; label shows the state,
+// selected 0 / 1), 6 action button, 7 view switch / tabs (choices = view names, selected = shown view; UI state). dim: a menu pill shown at 60% until hovered
+// (values that follow the project, e.g. the Pitch Corrector's key while Follow is Project).
+export struct PanelPick { kind: int, param: int, label: string, label-w: length, choices: [string], selected: int, value: string, enabled: bool, width: length, dim: bool }
+// Vertical slider column (x = column left, card relative).
+// zero: normalised position the fill starts from (0 = bottom; 0 dB on a range through zero).
+export struct PanelSlider { param: int, x: length, label: string, value: string, norm: float, zero: float }
+export struct PanelTick { y: length, text: string, rule: bool }
+// Device field (View::Custom): layers of paths in field coordinates (the well below the
+// caption when well = true, else the field box), texts, grip pills and drag zones.
+// fill .. fill2: vertical gradient from the top to the bottom of the well (equal = solid).
+// label: accessible value when it differs from the readout (e.g. the Tuner's spoken note).
+export struct PanelPath { commands: string, stroke: color, width: length, fill: color, fill2: color }
+// align: 0 left, 1 centre, 2 right of [x, x + w].
+export struct PanelText { x: length, y: length, w: length, h: length, text: string, color: color, size: length, weight: int, align: int }
+// anchor: x is the grip's left (0), centre (1) or right (2) edge; y its centre. hot: drawn
+// highlighted (hovered or dragged handle); plain: no grip dots.
+export struct PanelGrip { x: length, y: length, label: string, value: string, anchor: int, hot: bool, plain: bool }
+// Dot (node, handle): centre x / y, radius r, optional ring of width ring.
+export struct PanelDot { x: length, y: length, r: length, fill: color, ring: length, ring-color: color }
+// Drag zone: param-x / param-y (-1 = axis unused), norm per px (rate-x < 0: dragging right lowers).
+export struct PanelZone { x: length, y: length, w: length, h: length, param-x: int, param-y: int, rate-x: float, rate-y: float }
+export struct PanelCanvas {
+    visible: bool, well: bool, x: length, y: length, w: length, h: length, well-y: length,
+    caption: string, readout: string,
+    paths: [PanelPath], texts: [PanelText], dots: [PanelDot], grips: [PanelGrip], zones: [PanelZone],
+    // pointer: raw pointer, wheel and key events over the well go to Rust (Studio.panel-graph*),
+    // which hit-tests them. interactive: every pointer event over the whole canvas (press, drag,
+    // release, hover, right press, double-click, wheel, leave) goes to Rust as
+    // Studio.panel-editor, with window coordinates for menus, for editors with their own
+    // gestures and menus (src/device_editors.rs). cursor: 0 default, 1 move, 2 ew-resize,
+    // 3 ns-resize, 4 pointer, 5 crosshair. readout-accent: the caption value is drawn in the
+    // track colour. label / value: the pointer well's accessible name and value.
+    pointer: bool, interactive: bool, cursor: int, readout-accent: bool, label: string, value: string,
+}
+// Intensity image of a field well (Reverb tail), stretched (bilinear) over the box x/y/w/h in
+// well coordinates under the paths. Kept out of PanelCanvas: an image field in that struct
+// doubled the first frames' render cost of every card.
+export struct PanelWash { device: int, window: bool, img: image, x: length, y: length, w: length, h: length }
+// Freely placed control (custom card bodies): kind 0 latch (On/Off parameter), 1 menu pill
+// (choice parameter, opens a menu of its choices).
+export struct PanelButton { kind: int, param: int, x: length, y: length, w: length, label: string, on: bool }
+// Dynamics strip: caption + readout above a well; paths are in well coordinates (view box w x well-h).
+// Draggable dashed line and an optional solid second line (Alt+drag moves both).
+export struct PanelStrip {
+    visible: bool, x: length, y: length, w: length, h: length, well-y: length,
+    caption: string, readout: string, ticks: [PanelTick],
+    in-fill: string, gr-fill: string, in-line: string, out-line: string,
+    thresh-param: int, thresh-y: length, thresh-dash: string, thresh-label: string, thresh-value: string, thresh-rate: float,
+    second-param: int, second-y: length, second-line: string, second-label: string, second-value: string, second-rate: float,
+}
+// Multiband field (src/panel_multiband.rs): field-relative lengths; paths in a w x h view box.
+export struct PanelBand {
+    x: length, w: length, selected: bool,
+    level-y: length, show-level: bool, gain-y: length, gain-h: length, show-gain: bool,
+    thr-y: length, floor-y: length, thr-param: int, floor-param: int, thr-active: bool, floor-active: bool,
+    thr-dash: string, floor-dash: string, thr-text: string, floor-text: string,
+    handle-x: length, handle-w: length, thr-hit-y: length, thr-hit-h: length, floor-hit-y: length, floor-hit-h: length,
+}
+export struct PanelXover { x: length, param: int, text: string, rate: float }
+export struct PanelFreq { x: length, text: string, grid: bool }
+export struct PanelBands {
+    visible: bool, x: length, y: length, w: length, h: length, ladder: length,
+    ticks: [PanelTick], freqs: [PanelFreq], bands: [PanelBand], xovers: [PanelXover],
+    thr-rate: float, floor-rate: float,
+}
+
+// Sampler-family panels (src/sampler_panel.rs): every length is card relative and
+// already scaled; paths are in their box's own coordinates.
+export struct PanelPad { label: string, name: string, filled: bool, selected: bool, level: float, x: length, y: length, w: length, h: length }
+export struct PanelHandle { x: length, y: length, active: bool }
+export struct PanelSampler {
+    visible: bool,
+    kind: int,                 // 0 Sampler, 1 Pad Sampler, 2 Drum Rack
+    pads: [PanelPad], divider-x: length,
+    sub-visible: bool, sub-x: length, sub-y: length, sub-w: length, sub-h: length, sub-on: bool, sub-on-param: int, sub-title: string,
+    layer-visible: bool, layer-x: length, layer-y: length, layer-text: string, layer-name: string, mapped: string, can-step: bool,
+    play-visible: bool, play-x: length,
+    head-x: length, head-picks: [PanelPick],
+    row-y: length, row-right: length, row-picks: [PanelPick],
+    well-x: length, well-y: length, well-w: length, well-h: length,
+    loaded: bool, empty-text: string, hint: string, sample-name: string, can-remove: bool,
+    wave: string, dim: string, fades: string, slices: string, sel-x: length, sel-w: length, heads: string,
+    start-x: length, end-x: length, fade-in-x: length, fade-out-x: length, loop-x: length, grips: [length],
+    tabs-visible: bool, tabs-y: length, tab-pick: PanelPick, tab-right: length, tab-picks: [PanelPick],
+    knobs: [PanelKnob], knob-y: length,
+    pic-visible: bool, pic-x: length, pic-y: length, pic-w: length, pic-h: length,
+    pic-fill: string, pic-line: string, pic-grid: string, handles: [PanelHandle], pic-pads: [PanelPad],
+}
+
+// Plotted field (View::Field): caption + readout above a well; paths in well coordinates.
+// plot-*: the drag area (well relative). band: fill is a min..max band (alpha .16) instead of
+// the area under the first trace (alpha .28). dot: live LFO dot at dot-x / dot-y; live: the
+// live response curve or the dot's trail, in the track colour.
+export struct PanelField {
+    visible: bool, x: length, y: length, w: length, h: length, well-y: length,
+    caption: string, readout: string, ticks: [PanelTick], rest: string,
+    fill: string, band: bool, main: string, main-w: length, main-hot-w: length,
+    alt: string, alt-alpha: float, third: string, third-alpha: float,
+    live: string, dot: bool, dot-x: length, dot-y: length,
+    x-param: int, y-param: int, plot-x: length, plot-y: length, plot-w: length, plot-h: length,
+}
+
+// EQ chrome around a field (View::Eq): band tabs + On latch (+ Bank menu), type glyph picker,
+// value cells. Lengths are card relative.
+export struct EqTab { label: string, on: bool }
+export struct EqGlyph { commands: string, name: string, choice: int }
+export struct EqCell { x: length, w: length, label: string, value: string, param: int, enabled: bool, rate: float }
+export struct PanelEq {
+    visible: bool,
+    tabs: [EqTab], selected: int, tab-w: length,
+    on-param: int, on: bool, latch-x: length,
+    bank-param: int, bank-value: string, bank-x: length, bank-w: length,
+    glyphs: [EqGlyph], glyph-selected: int, type-param: int,
+    cells: [EqCell],
+}
+
+// ---- expanded device window (src/device_window.rs, ui/device_window.slint) ----
+// Every part is placed in the window's content box (below its title strip), in px.
+// Pill kinds: 0 choice segment (win-choice param index), 1 EQ band tab (panel-eq 0 index),
+// 2 on / off toggle (win-choice param, active ? 0 : 1), 3 picker (panel-menu param; label
+// is the value, `name` a caption in front of it; w 0: as wide as its text and centred on x,
+// w < 0: right-aligned at x), 5 window action (win-action param index). dim: an EQ band
+// out of the chain; inert: dimmed and not clickable.
+export struct WinPill { kind: int, param: int, index: int, x: length, y: length, w: length, label: string, name: string, active: bool, dim: bool, inert: bool }
+// Boxes: kind 0 raised control card, 1 hairline rule, 2 pill track, 3 header rule, 4 display well.
+export struct WinBox { kind: int, x: length, y: length, w: length, h: length }
+// In / Out meter column: the bar's box (+12 dB at the top, -50 dB at the foot; zero-h down
+// to 0 dB), the left and right levels and holds (0..1 of the -50..0 dB part), the overs
+// light, the label over it and the readout under it.
+// label-x: centre of the label and readout over / under the column.
+export struct WinMeter { label-x: length, x: length, y: length, w: length, h: length, zero-h: length, l: float, r: float, hold-l: float, hold-r: float, clip: bool, label: string, value: string }
+export struct WinView {
+    visible: bool,
+    w: length, h: length,
+    title: string,
+    // The display's plot (x, y: its top-left in the content box); rulers and legend overhang it.
+    display: PanelCanvas,
+    // A small picture in a control card (an EQ band's own shape); paths and texts in its box.
+    square: PanelCanvas,
+    boxes: [WinBox],
+    pills: [WinPill],
+    knobs: [PanelKnob],
+    texts: [PanelText],
+    meters: [WinMeter],
+    // Meter ticks (bar relative y) and the numerals column x.
+    ticks: [PanelTick],
+    ticks-x: length,
+}
+
+export struct DeviceCard {
+    id: int,
+    selected: bool,        // a selected effect (src/effect_select.rs): outlined
+    x: length,
+    name: string,
+    vendor: string,
+    format: string,        // "AU" / "VST3" / "CLAP"
+    kind: string,          // "Audio effect" / "Instrument"
+    enabled: bool,
+    instrument: bool,      // the track's instrument plugin (replaces the built-in Synth)
+    error: string,         // engine load error ("" = loaded / unknown)
+    latency: string,       // "" when 0
+    has-editor: bool,
+    editor-supported: bool, // the host can open plugin windows on this OS
+    editor-open: bool,
+    win-dx: length,        // device window: drag offset from its default spot (src/devices.rs window_at)
+    win-dy: length,
+    dragging: bool,
+    // Built-in devices (src/device_panel.rs, ui/device_panel.slint): the panel generated
+    // from the device definition. Unused (empty) on plugin cards.
+    builtin: bool,
+    width: length,
+    accent: color,
+    accent-text: color,    // value text: the accent as a light OKLCH tint (L .87, chroma at most .11)
+    accent-light: bool,    // the accent needs dark ink on it (switch thumb, selected segment text)
+    preset: string,
+    knobs: [PanelKnob],
+    picks: [PanelPick],
+    sliders: [PanelSlider],
+    slider-top: length,
+    strip: PanelStrip,
+    // Generic header state (every card): folded to a strip, swappable from the name, in a chain.
+    folded: bool,
+    swappable: bool,
+    member: bool,
+    modv: ModCard,
+    // Plugin card (third-party plugins): shown controls (knobs), pager.
+    page: int,
+    pages: int,
+    sampler: PanelSampler,
+    field: PanelField,
+    bands: PanelBands,
+    // Slider column rail (card relative) and cell width.
+    slider-top: length,
+    slider-bottom: length,
+    slider-w: length,
+    // Canvas view (src/device_canvas.rs) and EQ chrome.
+    canvas: PanelCanvas,
+    eq: PanelEq,
+    buttons: [PanelButton],
+    // Expanded device window (built for the cards in device-window-cards only).
+    win: WinView,
+}
+
+// Settings › Plugins list rows. warn: drawn with the orange "Missing"/failure badge.
+export struct PluginRow { name: string, detail: string, badge: string, warn: bool }
+
+
+// ---- mixer panel (bottom panel replacement) ----
+export struct MixerStrip {
+    id: int,
+    name: string,
+    instrument: bool,
+    is-return: bool,     // return strip: no R / I, no Sends section
+    is-group: bool,      // group strip: no R / I, a fold chevron by the name
+    group-start: bool,   // first return strip (divider before it)
+    color: color,
+    selected: bool,
+    mute: bool,
+    solo: bool,
+    pan: float,
+    pan-text: string,
+    fader: float,   // 0 (top, +6 dB) .. 1 (bottom, -inf)
+    gain-text: string, // gain readout: "0.0", "+1.5", "−12.0", "−∞" at or below -60 dB
+    send-first: int,   // this strip's rows in Studio.strip-sends: send-first .. send-first + send-count
+    send-count: int,
+    // Groups (src/groups.rs): the strip's column (folded tracks have none and are hidden), the
+    // group bar across the top of a group's strips (its colour, and whether this strip ends it),
+    // whether the group is folded, and a muted group dims its tracks.
+    column: int,
+    hidden: bool,
+    bar: bool,
+    bar-color: color,
+    bar-end: bool,
+    folded: bool,
+    group-muted: bool,
+}
+export struct StripMeter { l: float, r: float, peak: string }   // 0 (top) .. 1 (silent)
+// One send slot (src/routing.rs): sender track id, the return's row among the returns, the return
+// (id, letter, name, colour), level as a volume-slider position 0..1 with readouts, pre-fader;
+// stored: a send is stored for the slot (else it is silent); live: it is stored and above −∞.
+export struct SendRow { track: int, row: int, target: int, letter: string, name: string, color: color, pos: float, db-text: string, short-text: string, pre: bool, stored: bool, live: bool }
+
+// ---- assistant panel ----
+// kind: 0 user, 1 assistant reply, 2 error, 3 pending
+// kind: 0 user, 1 reply, 2 error, 3 live row. point: sent in Point mode. fresh: added since the last rebuild (entry pop).
+export struct ChatEntry { kind: int, text: string, lines: [string], worked: string, expanded: bool, point: bool, fresh: bool }
+// Point ring (x, y, w, h, corner radius r) and its bubble anchor (bx; by is the bubble's top, or its bottom when above).
+export struct HighlightRect { x: length, y: length, w: length, h: length, r: length, bx: length, by: length, above: bool, title: string, note: string }
+
+// ---- clip editor / piano roll / context menu ----
+export struct YLabel { y: length, text: string }
+// Step sequencer (src/stepseq.rs), editor-local. SeqCell state: 0 past the pattern end, 1 off,
+// 2 on; lane: 0 Steps, 1 Velocity, 2 Offset, 3 Repeat, 4 Tie; bar: the lane value as 0..1
+// (Velocity fill, Offset line); marks: Repeat hits; label: value while it is dragged.
+export struct SeqRow { y: length, number: string, name: string, muted: bool, soloed: bool, audible: bool }
+export struct SeqCell { x: length, y: length, w: length, state: int, lane: int, bar: float, marks: int, label: string, dim: bool }
+export struct SeqNum { x: length, text: string, beat: bool, active: bool }
+// Clip sidebar pattern list (src/composer.rs): a row and its notes in miniature (x, y, w as
+// fractions of the preview box).
+export struct PreviewNote { x: float, y: float, w: float }
+export struct PatternRow { name: string, playing: bool, notes: [PreviewNote] }
+// One Shape rack row. kind 0 slider (norm 0..1, bipolar fills from the middle),
+// 1 stepper (‹ value ›), 2 segments (segs, seg lit); tip shows on a disabled row.
+// selected: the row whose curve the piano roll edits; curved: a curve is drawn on it.
+export struct ShapeRow { label: string, value: string, kind: int, norm: float, bipolar: bool, segs: int, seg: int, enabled: bool, tip: string, selected: bool, curved: bool, color: color }
+// separator: a line is drawn above the item; y: row top inside the menu.
+// ---- synth device (src/synth.rs) ----
+// One parameter of the Synth device: control position 0..1, readout with units.
+export struct SynthParam { norm: float, text: string, bipolar: bool, auto: bool }
+// A picture: SVG paths (viewbox = element size in points) of the curve, its filled area,
+// secondary curves, handles and grid lines; dim = the part is silent.
+export struct SynthDisplay { line: string, fill: string, ghost: string, dots: string, grid: string, marks: string, dim: bool }
+// Axis / value text drawn inside picture slot; align 0 left, 1 centre, 2 right of x.
+export struct SynthLabel { slot: int, x: length, y: length, text: string, align: int, accent: bool }
+// Page elements (card coordinates; knobs, latches: centre of the dial; faders: centre x, groove top).
+export struct SynthArc { d: string, c: color }
+export struct SynthKnobItem { idx: int, x: length, y: length, label: string, accent: color, dim: bool, lit: bool, arcs: [SynthArc], dots: [color], band-on: bool, band-lo: float, band-hi: float, dot-on: bool, dot: float }
+export struct SynthFaderItem { idx: int, x: length, y: length, label: string }
+export struct SynthPillItem { x: length, y: length, w: length, label: string, value: string, action: int, arg: int, ring: int, ring-idx: int, outline: bool, chevron: bool }
+export struct SynthTextItem { x: length, y: length, w: length, text: string, style: int, align: int }
+export struct SynthSegItem { idx: int, x: length, y: length, w: length, options: [string], sel: int, first: int }
+export struct SynthScopeItem { slot: int, x: length, y: length, w: length, h: length, grid: int, hgrid: int, zero: bool }
+export struct SynthLatchItem { idx: int, x: length, y: length, label: string, on: bool }
+export struct SynthRouteRow { slot: int, y: length, on: bool, on-idx: int, source: int, source-text: string, target-text: string, amount: float, amount-idx: int, text: string }
+export struct SynthMapRow { heading: bool, slot: int, y: length, label: string, from: float, to: float, from-idx: int, to-idx: int, from-text: string, to-text: string }
+
+// Checkable popup row ("In" selector, Settings dropdowns). hint: a grey wrapped note row.
+export struct ChoiceItem { label: string, checked: bool, hint: bool, y: length, h: length }
+// Settings › MIDI › MIDI inputs row: on = its switch, lit = activity light.
+export struct MidiInputRow { name: string, on: bool, lit: bool }
+// Edit › Undo History row; state 0 applied, 1 current, 2 undone.
+export struct UndoHistoryRow { number: int, label: string, date: string, time: string, state: int }
+// Settings › Shortcuts (src/shortcuts.rs): one chord's badges ("⌘", "L"), and a list row
+// (a section header, or an action with its chords and context). y / h in list units.
+export struct ShortcutKey { parts: [string] }
+// gesture: a "Mouse & modifiers" row (fixed, not recordable): the gesture text in one pill.
+export struct ShortcutRow { header: bool, label: string, context: string, chords: [ShortcutKey], recording: bool, y: float, h: float, gesture: string }
+
+// swatch: a colour chip before the label (track colour menu); transparent for none.
+// One colour of the track menu's grid.
+export struct MenuSwatch {
+    color: color,
+    selected: bool,
+}
+
+export struct MenuItem { label: string, shortcut: string, enabled: bool, separator: bool, submenu: bool, y: length, swatch: color }
+
+export global Studio {
+    // ---- project / status ----
+    in property <string> project-name: "Untitled";
+    in property <bool> project-edited;          // unsaved changes (window title)
+    in property <string> status-text;
+    // A clip render (Consolidate, Bounce, Export audio) runs on a worker: label with percent, bar fill 0..1, Cancel.
+    in property <bool> render-busy;
+    in property <string> render-label;
+    in property <float> render-progress;
+    callback render-cancel();
+    // ---- transport (driven by engine.transport() every frame) ----
+    in property <bool> playing;
+    in property <string> bar-text: "001";
+    in property <string> time-text: "00:00.000";
+    in property <string> bpm-text: "120";
+    in property <string> sig-text: "4/4";
+    // ---- transport bar tempo / signature / key fields (src/transport_fields.rs) ----
+    in property <string> key-text;                 // "C", "F#m"; empty: no key
+    in property <int> key-root: -1;                // 0 = C .. 11 = B; -1 no key
+    in property <bool> key-minor;                  // the key picker's Major / Minor
+    in property <bool> key-menu-open;
+    in property <bool> sig-menu-open;
+    in property <int> sig-menu-active: -1;  // keyboard highlight row in the Sig menu
+    in property <int> key-active: -1;       // keyboard highlight root in the key picker
+    in property <[ChoiceItem]> sig-menu-items;
+    in property <length> sig-menu-h: 100px;
+    in property <length> sig-menu-w: 74.8px;
+    in property <length> sig-menu-rule;
+    callback tempo-drag(int, length, length);      // phase 0 press, 1 move, 2 release; offset from the press
+    callback tempo-text(string);                   // typed tempo (double-click the readout)
+    callback tempo-step(int);                     // the tempo field's accessible increment (+1) / decrement (-1)
+    callback tap-tempo();
+    callback sig-menu-toggle();
+    callback sig-menu-pick(int);
+    callback key-menu-toggle();
+    callback key-pick(int);                        // root 0..11
+    callback key-mode(bool);                       // minor
+    callback key-clear();
+    callback transport-menus-dismiss();
+    in property <float> master-pos: 0.85;
+    in-out property <bool> sounds-visible: true;
+    // Loop (project transport) and metronome (app preference), both real engine features.
+    in property <bool> loop-enabled: false;
+    in property <bool> metronome-on: false;
+    callback toggle-loop();
+    callback toggle-metronome();
+    // ---- timeline ----
+    in property <[TrackRow]> tracks;
+    in property <[TrackLevel]> track-levels;    // by track index
+    in property <TrackLevel> master-level;
+    in property <length> scroll-y;
+    in property <image> timeline-image;
+    in property <[RulerLabel]> ruler-labels;
+    in property <[TempoMark]> tempo-marks;
+    in property <color> tempo-mark-color: #65c9b8;
+    in property <[SectionLabel]> section-labels;
+    in property <length> section-add-x: 8.5px;     // centre of the section lane's "+"
+    in property <[ClipLabel]> clip-labels;
+    // Header minimap: bars, the visible window (fractions of the whole-song map), playhead (< 0 hidden).
+    in property <[MiniBar]> minimap-bars;
+    in property <float> minimap-win-x;
+    in property <float> minimap-win-w;
+    in property <float> minimap-playhead: -1;
+    in-out property <length> minimap-width;   // set by the strip (for the self-test)
+    // A minimap drag hides the pointer (src/pointer.rs); Slint's own cursor follows for the strip under it.
+    in property <bool> pointer-hidden;
+    callback minimap-pointer(int, length, length, length, length, length);
+    callback minimap-double();
+    callback minimap-scroll(float, float, length, length, bool);
+    in property <int> lane-cursor; // 0 default, 1 ew-resize (trim), 2 move (clip body)
+    // ---- inspector (selected track) ----
+    in property <bool> has-selection;
+    in property <int> sel-id;
+    in property <int> sel-number;
+    in property <string> sel-name;
+    in property <bool> sel-instrument;
+    in property <color> sel-color: Tokens.track-audio;
+    in property <bool> sel-mute;
+    in property <bool> sel-solo;
+    in property <float> sel-pan;
+    in property <string> sel-pan-text: "C";
+    // Channel strip trim (dB, -24..24), width (0..2, 1 = 100 %) and mono fold (spec 004).
+    in property <float> sel-trim;
+    in property <string> sel-trim-text: "0.0 dB";
+    in property <float> sel-width: 1;
+    in property <string> sel-width-text: "100%";
+    in property <bool> sel-mono;
+    in property <float> sel-fader;      // 0 (top, +6 dB) .. 1 (bottom, -inf)
+    in property <string> sel-db-text: "0.00";
+    in property <float> sel-meter-l: 1; // 0 (top) .. 1 (bottom = silent)
+    in property <float> sel-meter-r: 1;
+    in property <string> sel-peak-text: "−∞";
+    // ---- browser Devices tab (src/devices.rs; Chains: src/chain_presets.rs) ----
+    in property <[TreeRow]> tree;
+    in property <int> browser-tab;             // 0 Instruments, 1 Effects, 2 Chains
+    in-out property <string> browser-search;   // tree filter (transient input)
+    in-out property <bool> search-focused;     // a device search field has keyboard focus
+    in property <length> tree-scroll;
+    in property <string> tree-empty;           // shown when the tree has no rows
+    callback browser-tab-select(int);
+    callback browser-search-edited(string);
+    callback tree-click(int);
+    callback tree-activate(int);               // double-click: add to the selected track
+    callback tree-drag(int, int, length, length); // row, phase 0 down / 1 move / 2 up, window x, y
+    callback tree-scroll-by(float);
+    // ---- browser sections, Back / Forward and the Files section (src/files.rs) ----
+    in property <int> browser-section: 2;      // 2 Devices, 3 Files
+    in property <bool> browser-can-back;
+    in property <bool> browser-can-forward;
+    in property <int> files-tab;               // 0 Projects, 1 Folders
+    in property <[FileRow]> files;
+    in property <[FileGuide]> files-guides;
+    in property <length> files-scroll;
+    in property <length> files-list-y: 81px;   // rule above the rows (96 with the count row)
+    in property <string> files-meta;           // "2 folders"; empty hides the count row
+    in property <string> files-sort: "Recent";
+    in property <int> files-sort-index;        // 0 Recent, 1 Name
+    in property <bool> files-sort-open;        // the sort menu is open
+    in property <string> files-empty-title;
+    in property <string> files-empty-hint;
+    callback browser-section-select(int);
+    callback browser-top-select(int);                         // section tab: 0 Search … 2 Projects, 3 Devices, 4 Files
+    in property <int> browser-top: 3;                        // top tab shown: 0 Search … 4 Files (Controller::browser_top)
+    callback browser-back();
+    callback browser-forward();
+    callback files-tab-select(int);
+    callback files-add-folder();
+    callback files-sort-open-menu(bool);       // open / close the sort menu
+    callback files-sort-pick(int);             // 0 Recent, 1 Name
+    callback files-click(int, bool);           // row, on the chevron
+    callback files-activate(int);              // double-click
+    callback files-drag(int, int, length, length); // row, phase 0 down / 1 move / 2 up, window x, y
+    callback files-scroll-by(float);
+    // Browser preview bar (src/files.rs Audition): the file last clicked in Files.
+    in property <bool> preview-active;          // a file is loaded in the bar
+    in property <bool> preview-playing;
+    in property <float> preview-progress;       // 0..1 of the file
+    in property <float> preview-volume: 0.8;    // slider pos (header-slider taper)
+    in property <float> preview-meter-l;        // 0..1, -50..0 dB
+    in property <float> preview-meter-r;
+    in property <bool> preview-solo;
+    callback preview-toggle();
+    callback preview-step(int);                 // -1 previous, 1 next file
+    callback preview-volume-moved(float);
+    callback preview-volume-done();
+    callback preview-solo-toggle();
+    callback preview-reveal();
+    // Drag and drop of a browser device (ghost + drop target, window coordinates).
+    in property <bool> dnd-active;
+    in property <bool> dnd-ok;
+    in property <length> dnd-x;
+    in property <length> dnd-y;
+    in property <string> dnd-label;
+    in property <bool> dnd-target-visible;
+    in property <length> dnd-tx;
+    in property <length> dnd-ty;
+    in property <length> dnd-tw;
+    in property <length> dnd-th;
+    // Browser file drag over the lanes: the clip it will make, where it will land (src/files.rs).
+    in property <bool> dnd-clip-visible;
+    in property <length> dnd-clip-x;
+    in property <length> dnd-clip-y;
+    in property <length> dnd-clip-w;
+    in property <length> dnd-clip-h;
+    in property <color> dnd-clip-color;
+
+    // ---- callbacks into Rust ----
+    callback play-toggle();
+    callback stop-return();
+    callback record();
+    /// Right-click on the record button: the count-in menu (window x, y).
+    callback record-menu(length, length);
+    callback add-track();
+    /// Fold or unfold a group track's rows.
+    callback group-fold(int);
+    callback import-audio();
+    callback select-track(int);
+    callback track-mute(int);
+    callback track-solo(int);
+    callback track-volume(int, float);
+    callback track-pan(int, float);
+    callback track-pan-text(int, string);       // inline pan entry in the track header
+    callback track-trim(int, float);            // dB; one held knob drag is one undo step
+    callback track-width(int, float);           // 0..2
+    callback track-mono(int);                   // toggles
+    callback strip-gesture-end();               // trim / width knob released
+    // Track id, typed name, and the doc-epoch the field opened in (double-click a track name).
+    callback track-rename(int, string, int);
+    callback track-rename-draft(int, string, int); // the open field's text, so it survives the field's removal
+    in property <int> doc-epoch;                // changes whenever another project replaces the open one
+    callback track-rename-cancel();             // Escape in the field
+    in property <bool> review-rename;           // review-track-rename: the inspector name field starts open
+    in property <int> press-epoch;              // bumps on each press in the lanes and clip editors (src/controller.rs)
+    // Keyboard rename (track.rename): the header row of track `rename-open-id` opens its field
+    // each time `rename-open-epoch` changes.
+    in property <int> rename-open-epoch;
+    in property <int> rename-open-id: -1;
+    callback gesture-end();
+    // ---- splitters (src/splitters.rs): phase 0 press, 1 move, 2 release; window y ----
+    in property <length> bottom-h: 306px;
+    in property <bool> bottom-collapsed;
+    callback bottom-collapse-toggle();
+    callback bottom-resize(int, length);
+    callback track-resize(int, int, length);                // track id, phase, window y
+    // Track header: right press opens the track menu (window x, y); a press and drag reorders
+    // (track id, phase 0 press / 1 move / 2 release / 3 cancel, window y; src/track_menu.rs).
+    callback track-menu(int, length, length);
+    callback track-drag(int, int, length);
+    in property <bool> track-drop-on;                      // a reorder drag shows its drop line
+    in property <length> track-drop-y;                     // at this content y of the header list
+    callback master-volume(float);
+    callback sel-fader-moved(float);
+    callback lane-pointer(int, length, length, bool, bool, bool); // kind 0=down 1=move 2=up, x, y, shift, cmd, alt
+    // Selection box drawn by dragging over empty lane space (lane coordinates; src/selection.rs).
+    in property <bool> marquee-on;
+    in property <length> marquee-x;
+    in property <length> marquee-y;
+    in property <length> marquee-w;
+    in property <length> marquee-h;
+    callback lane-hover(length, length);
+    callback lane-scroll(float, float, length, int);       // dx, dy, x, mode (0 scroll, 1 zoom, 2 track heights)
+    callback key(string, bool, bool, bool, bool, bool) -> bool;   // text, primary (Cmd on macOS), shift, alt, ctrl, auto-repeat
+    // ---- app menu bar (AppWindow MenuBar) ----
+    // Items with a shortcut replay that key (text, primary, shift) into the window, so they act
+    // exactly like the keystroke; the others call menu-action with an id.
+    callback menu-key(string, bool, bool);
+    callback menu-action(string);
+    in property <[string]> recent-projects;                 // File › Open Recent, newest first
+    callback open-recent(int);
+    // True while menu-key replays its key: the shortcut items are disabled so the replay
+    // reaches the widgets instead of activating the menu item again.
+    in property <bool> menu-replay;
+    in property <string> undo-text: "Undo";
+    in property <string> redo-text: "Redo";
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    in property <bool> can-copy;
+    in property <bool> project-on-disk;
+    in property <string> file-manager: "Finder"; // the platform's file manager (Finder, Explorer, Files)
+    // ---- panels (owned by the controller) ----
+    in property <bool> mixer-open;
+    in property <bool> assistant-open;
+    // Saved docked-assistant width (or the live drag); AppWindow narrows it to the room the
+    // timeline header leaves (src/splitters.rs mirrors the rule).
+    in property <length> assistant-pref-w: 252.45px;
+    callback chat-resize(int, length);                       // phase 0/1/2, window x
+    callback chat-resize-reset();
+    callback toggle-mixer();
+    callback toggle-assistant();
+    // ---- mixer ----
+    in property <[MixerStrip]> strips;
+    in property <int> strip-columns;                // strips shown (a folded group's tracks have none)
+    in property <int> mixer-group-lanes;            // 1 while any strip has a group bar (4 px lane on top)
+    in property <[StripMeter]> strip-meters;
+    in property <float> master-fader: 0.2;
+    in property <float> master-meter-l: 1;
+    in property <float> master-meter-r: 1;
+    in property <string> master-peak-text: "−∞";
+    in property <string> master-gain-text: "0.0";
+    in property <bool> master-mute;
+    callback master-mute-toggle();
+    callback mixer-fader(int, float);      // track id, fader fraction
+    callback master-fader-moved(float);
+    callback reset-peaks();
+    // ---- assistant ----
+    in property <[ChatEntry]> chat;
+    in property <bool> chat-available;     // provider configured (API key or TEST fixture)
+    in property <bool> chat-busy;
+    // Voice input (spec 024, src/assistant_voice.rs): 0 idle, 1 listening, 2 recognising.
+    in property <int> voice-state;
+    in property <float> voice-level;         // input level while listening, 0..1
+    in property <bool> voice-ready;          // the speech model is downloaded
+    callback voice-mic();
+    // The talk key (Control and Option): a key went down or up. Returns true when it was the chord.
+    callback voice-talk-key(string, bool, bool, bool, bool) -> bool;   // text, pressed, ctrl, alt, meta
+    // Settings › General › Voice: the Input and Language fields' text.
+    in property <string> voice-input-text: "Input 1";
+    in property <[string]> voice-talk-key-parts: ["⌃", "⌥"];
+    in property <string> voice-language-text: "Automatic";
+    // Settings › Downloads › Speech recognition: 0 not downloaded, 1 downloading, 2 ready.
+    in property <int> dl-speech-state;
+    in property <string> dl-speech-button: "Download";
+    in property <string> dl-speech-line;
+    in property <float> dl-speech-progress;
+    callback dl-speech-action();
+    in property <bool> chat-notice: true;
+    in property <bool> teach-mode;
+    in property <bool> chat-context-visible;
+    in property <string> chat-context-name;
+    in property <string> chat-context-scope;
+    in property <color> chat-context-color: Tokens.track-audio;
+    in property <bool> chat-context-instrument;
+    in-out property <string> chat-draft;   // composer text (transient input, not project state)
+    in-out property <bool> chat-focused;
+    in property <bool> chat-key-saved;           // the assistant's API key came from the keychain
+    callback chat-save-key(string);
+    callback chat-remove-key();
+    // Bumped to put the cursor in the composer (Ask, ⌘K).
+    in property <int> chat-focus-epoch;
+    in property <bool> assistant-full;          // the assistant spans the window height (its header button)
+    callback chat-toggle-full();
+    in-out property <bool> title-editing;       // the title bar shows its project name field
+    in-out property <bool> title-focused;       // the title bar's project name field has the keyboard
+    callback project-rename(string);
+    in property <[HighlightRect]> highlights;
+    // Getting started tour (src/tour.rs): the card in the assistant panel and the coach mark.
+    in property <bool> tour-visible;
+    in property <bool> tour-collapsed;
+    in property <string> tour-counter: "1 of 4";
+    in property <float> tour-progress: 0.25;
+    in property <string> tour-title;
+    in property <bool> tour-first: true;
+    in property <bool> tour-last;
+    in property <bool> coach-visible;
+    in property <HighlightRect> coach;
+    // "continue", "next", "back", "close-coach", "close", "collapse", "restart"
+    callback tour-action(string);
+    callback chat-send(string);
+    callback chat-new();
+    callback chat-set-mode(bool);          // true = Point (Mode::Teach)
+    callback chat-dismiss-notice();
+    callback chat-toggle-entry(int);
+    callback chat-remove-context();
+    callback ac-resample();                // audio clip editor: Resample (src/clip_render.rs)
+    callback chat-placeholder(string);     // PLACEHOLDER controls report "not implemented"
+
+    // ---- bottom panel: Clip / Devices tab, piano roll ----
+    in property <int> bottom-tab;            // 0 Devices, 1 Clip
+    callback set-bottom-tab(int);
+    in property <bool> pr-visible;           // a MIDI clip is open in the piano roll
+    in property <image> pr-image;            // wgpu note grid + keyboard (src/pianoroll.rs)
+    in property <bool> pr-pen;
+    in property <bool> pr-vel-lane;             // velocity lane under the piano roll grid
+    in property <bool> pr-has-notes;
+    // Footer Scale: the switch (highlight), the Scale button above the keys (scale rows), root and type.
+    in property <bool> pr-scale-on;
+    in property <bool> pr-scale-fold;
+    in property <string> pr-scale-root: "C";
+    in property <string> pr-scale-type: "Major";
+    in property <[RulerLabel]> pr-bar-labels;
+    in property <[YLabel]> pr-key-labels;
+    in property <string> pr-start-text: "1.1.0";
+    in property <string> pr-end-text: "2.1.0";
+    in property <string> pr-position-text: "1.1.0";
+    // Footer Loop: the switch (pr-loop-on), live for MIDI clips other than patterns (pr-loop-enabled).
+    in property <bool> pr-loop-on: true;
+    in property <bool> pr-loop-enabled: true;
+    // Footer control with keyboard focus (FooterKeys): 0 Loop, 1 Scale, 2 Root note, 3 Scale type; -1 none.
+    in-out property <int> footer-focus: -1;
+    callback pr-scale-step(int, int);                       // menu (8 root, 9 type), step (-1 up, 1 down, -1000 Home, 1000 End)
+    in property <string> pr-length-text: "1.0.0";
+    in property <string> pr-grid-text: "1/16";
+    in property <string> pr-quant-text: "100%";
+    in property <string> pr-human-text: "50%";
+    in property <string> pr-vel-text: "100";
+    in property <bool> ac-visible;           // an audio clip is open in the clip editor
+    in property <string> ac-gain-text: "0.0 dB";
+    in property <string> ac-bpm-text: "120";
+    in property <string> ac-speed-text: "1x";
+    in property <bool> ac-warped;            // Warp on: Mode is enabled, markers and transients edit
+    in property <string> ac-mode-text: "Auto";
+    callback ac-bpm-drag(int, length, length); // Original BPM drag: phase 0 press, 1 move, 2 release; offset from the press
+    in property <bool> ac-reversed;
+    callback ac-reverse-toggle();
+    in property <string> ac-transpose-text: "0 st";
+    in property <bool> ac-transpose-enabled: true;  // off in Re-pitch (pitch follows speed)
+    callback ac-transpose-drag(int, length, length); // Transpose drag, like ac-bpm-drag
+    in property <int> ac-edit-field: -1;     // typing into: 0 Original BPM, 1 Transpose
+    in property <string> ac-edit-text;       // the value the field starts with
+    callback ac-edit-start(int);             // double-click
+    callback ac-edit-commit(string);         // Enter or focus loss
+    callback ac-edit-cancel();               // Escape
+    in property <string> clip-name: "MIDI";
+    in property <color> clip-color: Tokens.track-instrument;
+    in property <color> clip-ink: #1d2142;   // text and icons on clip-colour fills
+    callback pr-pointer(int, length, length, bool, bool, bool);   // kind 0 down 1 move 2 up, x, y, shift, alt, command (Cmd or Ctrl)
+    callback pr-scroll(float, float, length, length, bool, bool, bool);   // dx, dy, pointer x, y, shift, alt, ctrl: pan, or zoom with Ctrl / Alt
+    callback pr-pinch(float, length, length);                              // trackpad pinch: scale step, pointer x, y
+    in property <bool> typing-on;                                          // musical typing (K): the keyboard plays notes
+    callback typing-key(string, bool, bool, bool) -> bool;                 // text, down, auto-repeat, modifier held
+    callback typing-release();
+    callback toggle-typing();
+    callback pr-zoom(int, float);                           // 0 vertical, 1 horizontal; 0..1
+    callback pr-zoom-reset(int);                            // double-click: back to the default
+    in property <float> pr-vzoom: 0.49;
+    in property <float> pr-hzoom;
+    callback pr-action(string);                             // quantize|humanize|reverse|legato|double|pen|smart_quantize|velocity_lane
+    // Clip editor dropdowns: 0 Speed, 1 Warp, 2 Mode, 3 Grid, 4 Type, 5 Genre; -1 when closed.
+    in property <int> clip-menu: -1;
+    in property <[string]> clip-menu-items;
+    in property <int> clip-menu-active: -1;
+    callback clip-menu-open(int);
+    callback clip-menu-pick(int);
+    callback pr-value(int, int, float);                     // field, phase 0/1/2, dy since press
+    // ---- step sequencer (pattern clips; src/stepseq.rs) ----
+    in property <bool> seq-tabs;             // the open clip is a pattern: Sequencer / Piano roll tabs
+    in property <bool> seq-visible;          // the Sequencer tab is shown
+    in property <int> seq-lane;              // 0 Steps, 1 Velocity, 2 Offset, 3 Repeat, 4 Tie
+    in property <[SeqRow]> seq-rows;
+    in property <[SeqCell]> seq-cells;
+    in property <[SeqNum]> seq-nums;
+    in property <length> seq-col-pitch: 25.5px;
+    in property <length> seq-cell-w: 23px;
+    in property <int> seq-cols: 32;
+    in property <int> seq-row-count: 16;
+    in property <length> seq-scroll-y;
+    in property <bool> seq-can-double: true;
+    in property <bool> seq-can-clear: true;
+    in property <int> seq-page;                 // steps page shown (0-based)
+    in property <int> seq-pages: 1;
+    in property <bool> seq-follow: true;        // Follow playhead
+    in property <int> seq-play-col: -1;         // column of the playing step on this page, -1 none
+    in property <float> seq-flash: 1;           // hit flash phase 0..1 (1: over)
+    in property <[length]> seq-flash-rows;      // row tops of the cells the playing step hits
+    in property <[string]> seq-lane-tips;       // tooltips of Steps, Velocity .. Tie
+    in-out property <string> seq-tip;           // tooltip of the hovered toolbar control
+    in-out property <length> seq-tip-ax;        // its left edge and bottom (editor-local)
+    in-out property <length> seq-tip-ay;
+    in-out property <bool> seq-tip-on;          // shown (after the hover delay)
+    in property <string> seq-length-text: "16";
+    in property <string> seq-rate-text: "1/16";
+    in property <string> seq-swing-text: "0%";
+    callback seq-tab(bool);                                 // true: Piano roll
+    callback seq-lane-pick(int);
+    callback seq-action(string);                            // double|clear
+    callback seq-pointer(int, length, length);              // kind 0 down 1 move 2 up, editor-local x, y
+    callback seq-scroll(float);
+    callback seq-swing(int, float);                         // phase 0/1/2, dy since press
+    callback seq-page-pick(int);
+    callback seq-follow-toggle();
+    // ---- clip sidebar pattern list (src/composer.rs; DStudio's own library, no service) ----
+    in property <bool> composer-drums;       // pattern clip: Genre only, drum grooves
+    in property <string> composer-part-text: "Chords";
+    in property <string> composer-genre-text: "Any";
+    in property <[PatternRow]> composer-rows;
+    in property <bool> composer-original;    // a pattern plays in place of the kept notes
+    in property <string> composer-create-text: "Create chords";
+    callback composer-create();
+    callback composer-load(int);
+    callback composer-original-pick();
+    in property <bool> composer-shape-ok;    // a MIDI clip with notes: Shape can open
+    in property <bool> composer-shape-tab;   // the Shape tab is showing
+    in property <[ShapeRow]> composer-shape-rows;
+    callback composer-tab(bool);                            // true: Shape
+    callback composer-shape(int, int, float);               // row, op (src/shape_rack.rs shape_op), value
+    in property <bool> shape-drawing;        // piano roll toolbar Shape: draw curves
+    in property <int> shape-brush;           // 0 Pencil, 1 Steps, 2 Ramp
+    in property <bool> shape-has-curves;     // Reset is live
+    callback shape-draw-toggle();
+    callback shape-brush-pick(int);
+    callback shape-reset();
+    // ---- clip context menu + rename ----
+    callback lane-context(length, length, length, length);  // lane x, y, window x, y
+    callback ac-context(length, length, length, length);    // clip editor right-press: x, y, window x, y
+    in property <bool> menu-open;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    in property <length> menu-h;
+    in property <[MenuItem]> menu-items;
+    // Track menus: the colour grid under the rows (src/track_menu.rs), its top and the menu width.
+    in property <[MenuSwatch]> menu-swatches;
+    in property <length> menu-swatch-y;
+    in property <length> menu-w: 209px;
+    callback menu-swatch-pick(int);
+    in property <bool> sub-open;
+    in property <length> sub-y;
+    in property <length> sub-h;
+    in property <[MenuItem]> sub-items;
+    callback menu-activate(int);
+    callback sub-activate(int);
+    callback menu-dismiss();
+    in property <bool> rename-open;
+    in property <string> rename-title: "Rename clip";
+    in-out property <string> rename-text;
+    callback rename-commit(string);
+    callback rename-cancel();
+
+    // ---- synth device (Devices tab, instrument track; src/synth.rs) ----
+    in property <bool> synth-visible;
+    in property <int> synth-page;                // index into the category list
+    in property <string> synth-preset: "Init";
+    in property <bool> synth-enabled: true;
+    in property <DeviceCard> synth-card;                     // the Synth as a device card (shared header, folded strip)
+    in property <[SynthParam]> synth-params;     // indexed like the device definition
+    in property <[SynthDisplay]> synth-displays; // indexed by synth::disp
+    in property <[SynthLabel]> synth-labels;
+    in property <[SynthKnobItem]> synth-knobs;   // the current page's elements
+    in property <[SynthFaderItem]> synth-faders;
+    in property <[SynthPillItem]> synth-pills;
+    in property <[SynthTextItem]> synth-texts;
+    in property <[SynthSegItem]> synth-segs;
+    in property <[SynthScopeItem]> synth-scopes;
+    in property <[SynthLatchItem]> synth-latches;
+    in property <[SynthRouteRow]> synth-routes;  // Modulation page
+    in property <[SynthMapRow]> synth-map-rows;  // Macros page
+    in property <length> synth-split;            // module separator x (0 = none)
+    in property <length> synth-add-y;            // "+ Add modulation / mapping" row
+    in property <bool> synth-add-show;
+    in property <int> synth-lit;                 // lit modulation source (0 = none)
+    in property <color> synth-lit-color;
+    in property <int> synth-macro-sel;
+    in property <bool> synth-ghost-show;         // source chip dragged from the drawer
+    in property <length> synth-ghost-x;
+    in property <length> synth-ghost-y;
+    in property <int> synth-ghost-src;
+    in property <bool> synth-menu-open;
+    in property <length> synth-menu-x;
+    in property <length> synth-menu-y;
+    in property <length> synth-menu-w: 110px;
+    in property <length> synth-menu-h;
+    in property <[MenuItem]> synth-menu-items;
+    callback synth-page-select(int);
+    callback synth-param(int, float);            // param index, control position 0..1 (heard, not yet a command)
+    callback synth-param-end(int, bool);         // gesture end (moved?): commits ONE SetDeviceParam
+    callback synth-param-reset(int);             // double-click: default value
+    callback synth-set(int, float);              // param index, value (switches)
+    callback synth-toggle(int);                  // on/off param index
+    callback synth-pill(int, int, length, length, length); // menu action, argument, window x, y, width
+    callback synth-remove(int, int);             // 0 route / 1 mapping, slot
+    callback synth-knob-menu(int, length, length); // right click: param index, window x, y
+    callback strip-menu(int, int, length, length);        // right press on a channel control: track (-1 master), 0 volume / 1 pan / 2 mute / 3 trim / 4 width / 5 mono
+    callback synth-pill-menu(int, int, length, length);   // right press on a pill: the menu of its parameter
+    callback synth-rail(int, int, length, length); // source, phase (0 down 1 move 2 up), card x, y
+    callback synth-scope-drag(int, int, length, length); // picture slot, phase, local x, y
+    callback synth-macro-select(int);
+    callback synth-bypass();
+    callback synth-menu-pick(int);
+    callback synth-menu-dismiss();
+    callback synth-preset-step(int);
+    callback synth-placeholder(string);          // PLACEHOLDER controls report "not implemented"
+    callback toggle-clip-devices();              // header "Switch between clip editor and devices"
+
+    // ---- recording (src/recording.rs) ----
+    in property <bool> recording;               // a recording pass is running (record button red)
+    in property <bool> counting-in;             // a count-in is clicking before the recording point
+    in property <bool> record-ready;            // some audio track is armed with an input
+    in property <bool> sel-arm;
+    in property <bool> sel-monitor;
+    in property <string> sel-input-text: "Select audio input";
+    // Timeline snap: the readout ("Off", "Auto", "1/16" ...), its menu (Off, grid sizes) and where it opens.
+    in property <string> snap-text: "Auto";
+    in property <bool> snap-menu-open;
+    in property <[ChoiceItem]> snap-menu-items;
+    in property <length> snap-menu-h: 100px;
+    in property <length> snap-menu-w: 108.8px;
+    in property <length> snap-menu-x;
+    in property <length> snap-menu-y;
+    in property <length> snap-menu-rule1;
+    in property <length> snap-menu-rule2;
+    callback snap-toggle();
+    callback snap-menu-toggle(length, length);
+    callback snap-menu-pick(int);
+    callback snap-menu-dismiss();
+    // Timeline edit tools (src/tools.rs): 0 Selector, 1 Marquee tool, 2 Scissors; the header menu;
+    // the Marquee range and the Scissors cut line, in lane coordinates.
+    in property <int> tool;
+    in property <bool> tool-menu-open;
+    in property <length> tool-menu-x;
+    in property <length> tool-menu-y;
+    in property <bool> range-on;
+    in property <length> range-x;
+    in property <length> range-y;
+    in property <length> range-w;
+    in property <length> range-h;
+    in property <bool> cut-on;
+    in property <length> cut-x;
+    in property <length> cut-y;
+    in property <length> cut-h;
+    callback tool-menu-toggle(length, length);
+    callback tool-pick(int);
+    callback tool-menu-dismiss();
+    // Timeline header zoom sliders (src/fit.rs): positions 0..1, vertical (track heights) and
+    // horizontal (time); moved, and reset by a double-click.
+    in property <float> tl-vzoom;
+    in property <float> tl-hzoom;
+    callback tl-zoom(int, float);
+    callback tl-zoom-reset(int);
+    // ---- return tracks, sends and Out (src/routing.rs) ----
+    in-out property <int> strip-tab;               // channel strip tab: 0 Input, 1 Sends (view state)
+    in property <bool> returns-shown;             // Timeline Returns pill lit (return rows show)
+    in property <length> pinned-h;                 // height of the pinned return rows
+    in property <bool> sends-open;                 // mixer Sends sections expanded
+    in property <[SendRow]> strip-sends;           // every strip's send slots (rows name their sender)
+    in property <int> strip-sends-max;             // send slots per track: the number of returns
+    in property <bool> sel-return;                 // the selected track is a return track
+    in property <bool> sel-group;                  // the selected track is a group track (M / S only, no In, Out to Master)
+    in property <string> sel-letter;
+    in property <string> sel-out-text: "Master";
+    in property <[SendRow]> sel-sends;             // channel strip Sends tab: one slot per return
+    in property <bool> sel-can-send;
+    // The selected track can pick its output (not a return or group track).
+    in property <bool> sel-can-route;
+    in property <bool> can-add-return: true;       // fewer than the most return tracks
+    in property <bool> route-menu-open;            // send options / Out / Add track menu
+    in property <[ChoiceItem]> route-menu-items;
+    in property <length> route-menu-x;
+    in property <length> route-menu-y;
+    in property <length> route-menu-w: 120px;
+    in property <length> route-menu-h: 48px;
+    callback toggle-returns();
+    callback toggle-sends-open();
+    callback sends-add-return(int);                // "+" beside Sends: a new return track (track id stays selected)
+    callback send-new-return(int);                 // "Return A" placeholder: a return and a 0 dB send to it
+    callback open-send-options(int, int, length, length);  // track, return, anchor x, y (window)
+    callback open-out-menu(length, length);
+    callback open-add-track-menu(length, length);
+    callback route-menu-pick(int);
+    callback route-menu-dismiss();
+    callback send-pos(int, int, float);            // track, return, slider position 0..1
+    callback send-reset(int, int);                 // level back to 0 dB
+    callback send-toggle-pre(int, int);
+    callback send-gesture-end();
+    in property <bool> input-menu-open;
+    in property <[ChoiceItem]> input-menu-items;
+    in property <length> input-menu-h: 48px;
+    in property <length> input-menu-w: 136px;
+    callback track-arm(int);                    // SetTrackArm (audio) / placeholder status (instrument)
+    callback track-monitor(int);                // SetTrackMonitor (audio) / placeholder status (instrument)
+    callback open-input-menu();
+    callback input-menu-pick(int);              // SetTrackInput
+    callback input-menu-dismiss();
+    // ---- export dialog and unsaved-changes prompt (src/dialogs.rs, ui/dialogs.slint) ----
+    in property <bool> export-open;
+    in property <bool> export-bits24: true;
+    in property <bool> export-rate48: true;      // the file's rate: 48 kHz (true) or 44.1 kHz
+    in property <bool> export-mp3;               // Format: MP3 (true) or WAV
+    in property <bool> export-kbps-high: true;   // MP3 bitrate: 320 kbps (true) or 192 kbps
+    in property <string> export-recipe-text: "WAV 24-bit";
+    in property <string> export-bars-text: "Bars 1–1";
+    in property <string> export-name: "Untitled.wav";
+    in property <string> export-dir;
+    in property <string> export-estimate;
+    in property <int> export-recipe;             // 0 Mixdown, 1 Stems
+    in property <string> export-stems-text: "0 WAV files";
+    in property <string> export-files-text: "0 files";   // footer label on Stems
+    in property <string> export-name-label: "Name"; // "Folder" when stems go into a folder
+    in property <string> export-tracks-label: "All individual tracks";
+    in property <bool> export-tracks-menu-open;
+    in property <length> export-tracks-menu-h;
+    in property <[ChoiceItem]> export-tracks-items;
+    in property <string> export-range-label: "Full project";
+    in property <bool> export-range-menu-open;
+    in property <length> export-range-menu-h;
+    in property <[ChoiceItem]> export-range-items;
+    in property <string> export-fx-label: "Render";
+    in property <bool> export-fx-menu-open;
+    in property <length> export-fx-menu-h;
+    in property <[ChoiceItem]> export-fx-items;
+    // Smart Fill (src/smart_fill.rs): the mode, and the box under the marked range (lane coordinates:
+    // the range's centre x and its track's bottom y).
+    in property <bool> smart-on;
+    in property <bool> smart-open;
+    in property <length> smart-x;
+    in property <length> smart-y;
+    in property <string> smart-track;
+    in property <bool> smart-audio;
+    in property <int> smart-tab;                 // 0 Create, 1 Record
+    in property <string> smart-text;
+    in property <string> smart-type: "Type";
+    in property <string> smart-genre: "Genre";
+    in property <int> smart-menu;                // 0 none, 1 Type, 2 Genre
+    in property <length> smart-menu-h;
+    in property <[ChoiceItem]> smart-items;
+    in property <bool> smart-typing;
+    in property <bool> smart-count-in;
+    in property <bool> smart-loop;
+    callback smart-toggle();
+    callback smart-close();
+    callback smart-pick-tab(int);
+    callback smart-edited(string);
+    callback smart-open-menu(int);               // 1 Type, 2 Genre
+    callback smart-pick(int);                    // a row of the open menu
+    callback smart-query(string);                // the Genre menu's search
+    callback smart-switch(int);                  // 0 Typing, 1 Count-in, 2 Loop
+    callback smart-create();
+    callback smart-record();
+    callback export-pick-recipe(int);
+    callback export-toggle-tracks();
+    callback export-pick-tracks(int);
+    callback export-toggle-range();
+    callback export-toggle-fx();
+    callback export-pick-fx(int);                // 0 render, 1 convert to Live devices (Project)
+    callback export-pick-range(int);             // 0 full project, 1 loop region
+    callback export-close();
+    callback export-run();
+    callback export-choose-dir();
+    callback export-bits(bool);                 // true = 24-bit
+    callback export-rate(bool);                 // true = 48 kHz, false = 44.1 kHz
+    callback export-format(bool);               // true = MP3, false = WAV
+    callback export-kbps(bool);                 // true = 320 kbps, false = 192 kbps
+    callback export-name-edited(string);
+    in property <bool> unsaved-open;
+    // Settings › General (src/settings.rs general_toggle): Always load last session, Auto-show
+    // third-party effect windows, Auto-show built-in effect windows, Keep plugin windows on top,
+    // Sections move clips, Check for updates at launch, Let AI apps control Device.
+    in property <[bool]> general-on: [false, true, false, true, false, true, false, false, false, false];
+    // Settings › General › AI apps (src/mcp.rs): the config Copy setup copies, "Copied" after a
+    // press, and the line under the switch (which app last connected).
+    in property <string> ai-apps-setup;
+    in property <bool> ai-apps-copied;
+    in property <string> ai-apps-status;
+    callback ai-apps-copy();
+    // "Allow <app> to change your projects?" the first time an AI app makes a call.
+    in property <bool> mcp-ask-open;
+    in property <string> mcp-ask-app;
+    callback mcp-answer(bool);
+    // Settings › General › Projects folder, shown with ~ for the home folder; Choose… picks another.
+    in property <string> general-projects-folder: "~/Documents/Device Studio";
+    callback general-choose-projects-folder();
+    in property <bool> general-stop-in-place;
+    callback general-toggle(int);
+    callback general-stop-mode(bool);                       // true = Stop in place
+    in property <bool> updates-open;                        // Options › Check for Updates…
+    in property <string> app-version;
+    // Its message, release-note lines, "and N more changes", and whether an update is shown
+    // (Later / Download instead of OK). src/updates.rs.
+    in property <string> updates-text;
+    in property <[string]> updates-notes;
+    in property <string> updates-more;
+    in property <bool> updates-download;
+    callback updates-download-clicked();
+    // Title bar "Update available" pill: the new version ("" hides it); a click opens the dialog.
+    in property <string> update-version;
+    callback update-pill-clicked();
+    in property <bool> undo-history-open;                   // Edit › Undo History…
+    in property <[UndoHistoryRow]> undo-history-rows;
+    in property <int> undo-history-current;                 // row index of the current state
+    callback undo-history-travel(int);
+    callback undo-history-close();
+    callback updates-close();
+    in property <bool> relink-open;                         // Missing media (src/relink.rs)
+    in property <[RelinkRow]> relink-rows;
+    in property <string> relink-note;
+    in property <bool> relink-searching;
+    callback relink-locate();
+    callback relink-close();
+    in property <bool> key-change-open;                     // "Change project key?"
+    in property <string> key-change-text;
+    callback key-change-choose(int);                        // 0 Cancel, 1 Don't transpose, 2 Transpose MIDI
+    callback unsaved-cancel();
+    callback unsaved-dont-save();
+    callback unsaved-save();
+    // ---- settings window (src/settings.rs, ui/settings.slint) ----
+    in property <bool> settings-open;
+    in property <int> settings-page: 1;
+    in property <[string]> settings-pages;
+    in property <string> set-output-text: "System default";
+    in property <string> set-input-text: "None";
+    in property <string> set-rate-text: "48 kHz";
+    in property <string> set-buffer-text: "Device default";
+    in property <bool> set-input-muted;
+    in property <string> settings-note;
+    in property <bool> set-pdc-on: true;
+    in property <string> set-latency-text;
+    // Settings › Audio › Recording offset (spec 020): the selected input device's offset as
+    // shown ("+4.5 ms"), whether there is an input device to set it for, and the line under it.
+    in property <string> set-rec-offset-text: "0.0 ms";
+    in property <bool> set-rec-offset-enabled;
+    in property <string> set-rec-offset-hint;
+    in property <[MidiInputRow]> midi-inputs;
+    // Settings › MIDI › Default instrument: the choice's name, and whether it is a plugin the
+    // last scan didn't find.
+    in property <string> midi-instrument-text: "Synth";
+    in property <bool> midi-instrument-missing;
+    callback settings-midi-toggle(int);
+    in property <bool> settings-menu-open;
+    in property <int> settings-menu-field;      // 0 output, 1 input, 2 sample rate, 3 buffer size
+    in property <[ChoiceItem]> settings-menu-items;
+    in property <length> settings-menu-h;
+    in property <length> settings-menu-content-h; // all the rows when they don't fit (the list scrolls)
+    callback toggle-settings();
+    callback close-settings();
+    callback settings-page-select(int);
+    in property <[ShortcutRow]> shortcut-rows;
+    in property <float> shortcut-list-h;
+    in property <bool> shortcut-recording;          // a row is waiting for keys
+    in property <bool> shortcut-reset-enabled;      // some shortcut differs from the defaults
+    in property <bool> shortcut-empty;              // the search matches nothing
+    in property <string> shortcut-preset: "Device Studio"; // Preset menu: the other DAW's keys in use
+    in-out property <string> shortcut-search;        // the search field's text
+    callback shortcut-record(int);                  // click a row's keys: record new ones
+    callback shortcut-clear(int);                   // ×: unmapped
+    callback shortcuts-reset();
+    callback shortcuts-search(string);
+    // Settings › Search settings (src/settings_search.rs): the text, each page's sidebar row
+    // (-1 = hidden), whether nothing matched, a counter that asks the field to take focus (⌘F),
+    // and whether the row labelled arg 2 matches the query arg 1.
+    in-out property <string> settings-search;
+    in property <[int]> settings-page-slots;
+    in property <bool> settings-search-none;
+    in-out property <int> settings-search-focus;
+    callback settings-search-edited(string);
+    pure callback settings-row-hit(string, string) -> bool;
+    // Settings help (roadmap G12): the sentence for a setting's (i), from src/settings_search.rs,
+    // and the one showing (the (i) under the pointer; "" = none) with the (i)'s bottom-left
+    // corner in window coordinates.
+    pure callback settings-help(string) -> string;
+    in-out property <string> settings-tip;
+    in-out property <length> settings-tip-x;
+    in-out property <length> settings-tip-y;
+    // Settings › Privacy (spec 018): Send crash reports is on.
+    in property <bool> privacy-crash-reports: true;
+    callback privacy-toggle-crash-reports();
+    callback settings-dropdown(int);
+    callback settings-menu-pick(int);
+    callback settings-menu-dismiss();
+    callback settings-toggle-mute();
+    callback settings-toggle-pdc();
+    callback settings-rec-offset-nudge(int);    // -1 / +1: 0.5 ms later / earlier
+    callback settings-rec-offset-typed(string); // the field's text on Enter or when it loses focus
+    callback settings-test();
+
+    // ---- device chain (Devices tab; src/devices.rs, ui/devices.slint) ----
+    in property <[DeviceCard]> device-cards;
+    in property <[DeviceCard]> device-window-cards;          // built-in cards open in a device window (any track)
+    in property <length> chain-scroll;          // horizontal scroll of the chain (synth card included)
+    in property <length> add-device-x: 265px;   // bottom-panel relative
+    in property <bool> chain-marker-visible;    // insertion marker while dragging a card or a device
+    in property <length> chain-marker-x;
+    in property <string> sel-inst-text: "Synth";
+    in-out property <string> add-search;        // Add device card search (transient input)
+    in property <[MenuItem]> add-results;       // matches while add-search is not empty
+    callback device-power(int);                 // SetDeviceEnabled
+    callback device-edit(int);                  // open / close the plugin window
+    callback device-remove(int);                // RemoveDevice (closes its window first)
+    callback device-use-synth();                // SetInstrumentPlugin(None)
+    callback device-select(int, bool);         // card id, extend (Shift or Cmd): header press
+    callback device-drag(int, int, length);     // card id, phase 0/1/2, window x (MoveDevice on release)
+    callback chain-scroll-by(float);
+    // Devices minimap (src/devminimap.rs): shown while the chain is wider than the panel. Tiles are strip-local;
+    // the window is (x, w) in strip px; the strip reports its width for the self-test.
+    in property <bool> devmm-visible;
+    in property <[DevTile]> devmm-tiles;
+    in property <length> devmm-win-x;
+    in property <length> devmm-win-w;
+    in property <bool> devmm-dragging;
+    in-out property <length> devmm-width;
+    callback devmm-pointer(int, length, length, length, length);
+    callback devmm-scroll(float, float);
+    // Built-in device panels: device id, parameter index (definition order).
+    callback panel-drag-pair(int, int, int, int, float, float, bool); // device, line param, other line param, then as panel-drag
+    callback panel-drag(int, int, int, float, float, bool); // phase 0 press / 1 move / 2 release / 3 cancel, dy since last event (px, up +), norm per px, fine
+    callback panel-reset(int, int);                          // default value (Alt-click, double-click)
+    callback panel-reset-xy(int, int, int);                  // device, param x, param y (-1 = unused): both to default, one undo step
+    callback panel-step(int, int, int, bool);                // arrow keys: +1 / -1, fine
+    callback panel-choice(int, int, int);                    // choice index
+    callback panel-text(int, int, string);                   // typed value (parsed by the definition)
+    callback panel-menu(int, int, length, length);           // -1 sidechain source, -2 presets, >= 0 a dropdown's choices; window x, y
+    callback panel-drag-xy(int, int, int, int, float, float, float, float, bool); // device, param x, param y, phase, dx, dy (px, right / up +), norm per px x / y, fine
+    callback panel-field(int, int, float, float, bool);      // field XY drag: device, phase (as panel-drag), dx, dy (px, up +), fine
+    callback panel-preset-step(int, int);                    // previous (-1) / next (+1) factory preset
+    callback panel-latch(int, int, int);                     // latch: 0 click (toggle) / 1 press / 2 release (momentary)
+    // Custom view canvas: kind 0 press, 1 drag, 2 release, 3 cancel, 4 hover, 5 right press,
+    // 6 double-click, 7 wheel (dy notches, up +), 8 pointer left; canvas x, y; window x, y; shift, alt.
+    callback panel-editor(int, int, length, length, length, length, bool, bool, float);
+    callback panel-view(int, int, float);                    // custom view action (0 select band at field x px, 1 select band n, 2 show card view n)
+    // ---- modulation and containers (src/device_mod.rs) ----
+    in property <[ChainFrame]> chain-frames;
+    // Bumped when the chain's cards change (added, removed, moved, folded): a focused control
+    // inside a rebuilt card is gone, so the window takes the keyboard back.
+    in property <int> cards-epoch;
+    callback device-ask(int);                                // header spark: ask the assistant about this device
+    callback device-window-moved(int, length, length);       // device window dragged: its new offset, kept per device
+    callback device-window(int);                             // header arrow: open / close the device's floating window
+    callback win-choice(int, int, int);                       // device window choice pill: device, param index, choice
+    callback win-action(int, int, int);                       // device window action (src/device_window.rs ACT_*): device, action, value
+    callback canvas-surface(bool);                           // the next canvas event comes from a device window (true) or a card
+    callback device-fold(int);                               // fold / unfold the card (header double-click, minus)
+    callback device-collapse(int);                           // chain head: hide / show its members
+    callback device-swap-menu(int, length, length);          // "Choose effect plugin" from the card name
+    callback device-rename(int, string);                     // card label (chain group name); Save as… saves the chain
+    callback device-rename-start(int);                       // double-click on a chain card's name
+    callback device-rename-cancel();                         // Escape in the chain name field
+    in property <int> renaming-device: -1;               // chain card whose name field is open
+    callback mod-menu(int, int, length, length);             // right-click on a control: Automate, Modulators, Macros
+    callback mod-map(int, int);                              // arm / disarm a source output (LFO 0, macro n) for mapping
+    callback mod-add-menu(int, int, length, length);         // + : parameter list of the track to add as targets
+    callback mod-amount-drag(int, int, int, float, bool);    // source, link index, phase 0/1/2/3, dy (px, up +), fine
+    callback mod-amount-text(int, int, string);              // typed amount (percent)
+    callback mod-amount-step(int, int, int, bool);           // arrow keys
+    callback mod-remove(int, int);                           // remove link
+    callback macro-select(int, int);                         // chain head: open / toggle a macro's side panel
+    callback macro-rename(int, int, string);
+    callback chain-add-effect(int, length, length);          // empty chain "Add effect"
+    in property <[ChainGap]> chain-gaps;
+    callback chain-insert-menu(int, length, length);         // "+" between cards: gap index, window x, y for the menu
+    callback card-add-menu(int, length, length);             // plugin card "+ Add": parameter list (knobs use panel-*)
+    callback card-page(int, int);                            // pager -1 / +1
+    // Sampler-family panels (src/sampler_panel.rs).
+    callback sampler-pad(int, int, int, bool);               // which (0 rack pad, 1 slice pad), index, pressed
+    callback sampler-layer(int, int);                        // previous (-1) / next (+1) sound of the pad
+    callback sampler-play(int, bool);                        // Play button pressed / released
+    callback sampler-action(int, int);                       // pick-row button (view, add slice, clear slice)
+    callback sampler-remove(int);                            // remove the shown sample
+    callback sampler-load(int);                              // choose an audio file for the shown slot
+    callback sampler-well(int, int, float, float, bool);     // phase, x fraction, grab distance (fraction), alt
+    callback sampler-handle(int, int, int, length, length);  // picture handle i: phase, x, y (picture px)
+    callback panel-graph(int, int, float, float, bool, bool); // canvas pointer (PanelCanvas.pointer): phase (0 press, 1 drag, 2 release, 3 cancel, 4 hover, 5 leave, 6 double-click), well x, y (px), shift, alt
+    in property <[PanelWash]> field-washes;                  // src/panel_fields.rs: wash images of field wells
+    callback panel-graph-menu(int, float, float, length, length); // canvas right press: well x, y (px), window x, y: the handle's parameter menu
+    callback panel-graph-wheel(int, float, float, float) -> bool; // canvas wheel: x, y, wheel dy (px, up +): used
+    callback panel-graph-key(int, string, bool, bool) -> bool;     // canvas key: text, shift, alt: accepted
+    callback panel-eq(int, int, int);                        // action 0 select band / 1 toggle On / 2 type choice / 3 reset type; value
+    callback add-category(int, length, length); // row (Built-in, AU, VST3, CLAP, Chains), window x, y for the list
+    callback add-search-edited(string);
+    callback add-result-pick(int);
+    callback open-inst-menu(length, length);    // instrument selector list at window x, y
+    // Device popup list (Add device submenus, instrument selector).
+    in property <bool> devmenu-open;
+    in property <length> devmenu-x;
+    in property <length> devmenu-y;
+    in property <length> devmenu-w: 200px;
+    in property <length> devmenu-h;
+    in property <length> devmenu-content-h;
+    in property <[MenuItem]> devmenu-items;
+    callback devmenu-pick(int);
+    callback devmenu-dismiss();
+    // ---- Settings › Plugins ----
+    in property <string> plugins-status;
+    in property <bool> plugins-scanning;
+    in property <[PluginRow]> scan-dirs;
+    in property <[PluginRow]> plugin-rows;
+    in property <[PluginRow]> plugin-failed;
+    callback plugins-rescan(bool);              // false: check for new plugins (cache), true: rescan all
+    callback plugins-add-folder();              // Settings › Plugins › Add folder (opens a folder picker)
+    callback plugins-remove-folder(string);     // a custom folder row's remove button (its path)
+    callback placeholder(string);               // PLACEHOLDER controls report "not implemented"
+
+    // ---- automation (src/automation.rs) ----
+    in property <bool> auto-shown;              // timeline header "Show/Hide automation lanes"
+    in property <bool> auto-draw;               // "Draw mode (B)"
+    in property <bool> auto-armed;              // transport "Automation Arm"
+    in property <[AutoLabel]> auto-labels;
+    in property <[AutoExtra]> auto-extras;
+    in property <length> tracks-height: 149px;  // content height of all track rows
+    in property <length> master-h: 30px;        // master row (64.5 pt while lanes are shown)
+    in property <int> master-auto-state;
+    // The master row's lane pill: "Master › Volume" or "Song › Tempo" (spec 015).
+    in property <string> master-auto-cat: "Master";
+    in property <string> master-auto-param: "Volume";
+    in property <color> master-auto-accent: #ebc542;
+    in property <bool> master-vol-auto;
+    in property <bool> sel-vol-auto;
+    in property <bool> sel-pan-auto;
+    callback auto-toggle-shown();
+    callback auto-toggle-draw();
+    callback auto-toggle-arm();
+    callback auto-power(int, int);              // track id (-1 master), extra row index (-1 = shown lane)
+    callback auto-expand(int);                  // track id
+    callback auto-show-extra(int, int);         // track id, extra row index
+    callback auto-open-extra-picker(int, int, length, length); // track id, row index, window x, y of the pill's bottom-left
+    callback auto-add-extra(int, int);          // + below a row: track id, row index
+    callback auto-close-extra(int, int);        // × on a row: track id, row index
+    callback auto-lane-menu(int, int, length, length); // right-click on a row's pill: track id, row index, window x, y
+    in property <int> auto-picker-track: -2;    // the open picker's track id (-1 master)
+    in property <int> auto-picker-extra: -1;    // the open picker's expanded row, -1 for the track row
+    in property <int> auto-extra-shown-hot: -1; // review screenshots: this expanded row shows its × and + as if hovered
+    callback auto-open-picker(int, length, length); // track id (-1 master), window x, y of the pill's bottom-left
+    in property <bool> picker-open;
+    // Height of the in-window menu bar (Linux; 0 on macOS and Windows, whose menu bars are native).
+    // Absolute positions include it but the overlays and the controller's layout are measured
+    // from the content's top, so every absolute y the UI hands out has it subtracted.
+    in-out property <length> menu-dy;
+    in property <length> picker-x;
+    in property <length> picker-y;
+    in property <length> picker-h;
+    in-out property <string> picker-query;
+    in-out property <bool> picker-focused;
+    in property <[MenuItem]> picker-items;
+    in property <bool> picker-sub-open;
+    in property <length> picker-sub-y;
+    in property <length> picker-sub-h;
+    in property <[MenuItem]> picker-sub-items;
+    callback picker-edited(string);
+    callback picker-pick(int);
+    callback picker-sub-pick(int);
+    callback picker-dismiss();
+
+    // "Report a bug" / "Share your feedback" (top bar pills): one form (src/feedback.rs).
+    callback report-bug();
+    callback feedback();
+    in property <bool> feedback-open;
+    in property <bool> feedback-bug;           // false: "Share your feedback"
+    in property <bool> feedback-system;        // include system info and recent activity
+    in property <string> feedback-system-text; // exactly what that adds, shown in the form
+    in property <bool> feedback-sending;
+    in property <string> feedback-error;
+    in-out property <string> feedback-message;
+    in-out property <string> feedback-email;
+    callback feedback-close();
+    callback feedback-toggle-system();
+    callback feedback-send(string, string);    // message, email
+}
+

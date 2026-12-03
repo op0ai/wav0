@@ -1,0 +1,13 @@
+# Tasks: Undo recovery, non-finite audio guards, device loss detection, and MCP hardening
+
+Plan: [plan.md](plan.md)
+
+Ordered so the tree builds and the tests pass after every task. Each task says how it is verified.
+Tick a task only when its verification passed.
+
+- [x] T1. Fix dangling modulation undo and failing history recovery (`M4`): add `Command::RestoreModLink` in `crates/dstudio-core/src/command.rs`, drop failing undo/redo entries in `crates/dstudio-core/src/history.rs` instead of pushing them back, update any workspace `Command` matches, and add regression tests in `crates/dstudio-core` — verify: `cargo test -p dstudio-core`
+- [x] T2. Sanitize decoded asset samples and guard RT audio outputs against non-finite values (`M7`): zero `!std::isfinite` samples in `Engine::asset_add_decoded` (`engine/src/engine.cpp`), add non-finite block checking/zeroing + `on_non_finite_output()` reset hook in `PluginInstance::run` (`engine/src/plugins/plugin_instance.hpp`) and `BuiltinInstance` (`engine/src/devices/builtin.hpp`, `engine/src/devices/builtin.cpp`), and add C++ engine tests for asset sanitization and built-in recovery — verify: `cd engine && cmake --preset default && cmake --build --preset default && ctest --preset default`
+- [x] T3. Detect lost audio devices and release RT ownership (`M8`): add `Engine::reap_lost_device()` / `reap_lost_device_locked()` in `engine/src/engine.hpp` & `engine/src/engine.cpp`, wire into `device_running()`, `device_status()`, `device_start()`, `device_configure()`, `push_command()`, and `render_offline*()`, and add fake-device loss/recovery test in `engine/tests/test_recording.cpp` — verify: `cd engine && cmake --preset default && cmake --build --preset default && ctest --preset default`
+- [x] T4. Harden local MCP server and fix MCP `undo`/`redo` error reporting (`L4`–`L6`): add `getrandom = "0.3"` to `crates/dstudio-app/Cargo.toml`, implement CSPRNG `new_secret()`, connection cap, bounded line reads, handshake timeout, and `ai_apps_allowed` revocation on toggle-off in `crates/dstudio-app/src/mcp.rs`, add checked `try_undo()`/`try_redo()` in `crates/dstudio-app/src/controller.rs`, and add unit tests covering `R6`–`R8` — verify: `cargo test -p dstudio-app`
+- [x] T5. Docs and full local verification gate: update `engine/README.md` (non-finite guards and lost-device reaping) and run `cargo fmt --all --check`, `cargo +1.97.0 clippy`, `cargo test` (`dstudio-core`, `dstudio-engine`, `dstudio-app`), C++ `ctest`, and release `--self-test --no-audio` — verify: all pass
+- [x] T6. Verify requirements R1–R9, acceptance checks A1–A6, and `specs/principles.md` against the code and mark `spec.md` Done — verify: `spec-verify`

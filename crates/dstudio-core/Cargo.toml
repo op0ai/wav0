@@ -1,0 +1,42 @@
+[package]
+name = "dstudio-core"
+description = "Device application core: project model, edit commands, undo/redo, persistence"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[bench]]
+name = "steps"
+harness = false
+
+[[bench]]
+name = "warp"
+harness = false
+
+[[bench]]
+name = "library"
+harness = false
+
+[[bench]]
+name = "clip_loop"
+harness = false
+
+[[bench]]
+name = "tempo"
+harness = false
+
+[[bench]]
+name = "listen"
+harness = false
+
+[[bench]]
+name = "save"
+harness = false

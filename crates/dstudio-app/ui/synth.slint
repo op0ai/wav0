@@ -1,0 +1,598 @@
+// Built-in "Synth" instrument card (bottom panel, Devices tab, instrument
+// tracks): the synth-v2 device. Geometry: a 920 x 317.5 pt design scaled to the
+// card size (776.5 x 265 pt).
+//
+// The pages are data: src/synth.rs lays out every knob, fader, pill, switch,
+// picture and label of the current page (Studio.synth-*), so this file only
+// draws the element kinds and the custom Modulation / Macros rows. Values,
+// pictures and texts come from Rust; edits leave through Studio callbacks.
+// Icons are line drawings.
+import { Tokens } from "tokens.slint";
+import { Icon, Icons } from "widgets.slint";
+import { CardHeader } from "device_panel.slint";
+import { Studio, MenuItem, SynthKnobItem, SynthFaderItem, SynthSegItem, SynthScopeItem, SynthLatchItem } from "studio.slint";
+
+global SynthStyle {
+    out property <color> card: #212227;
+    out property <color> card-edge: #313236;
+    out property <color> line: #323338;
+    out property <color> control: #292a2f;
+    out property <color> control-edge: #35363a;
+    out property <color> dim: #818389;
+    out property <color> label: #7f8082;
+    out property <color> value: #cacacb;
+    out property <color> title: #8b8c91;
+    out property <color> category: #63656c;
+    out property <color> category-icon: #858588;
+    out property <color> caption: #e5e5e8;
+    out property <color> ink-on-accent: #16171a;
+    // Source glyphs (index = source - 1: Env 2, Amp Env, LFO 1, LFO 2, Velocity, Key, Mod Wheel, Aftertouch, Random).
+    out property <[string]> glyphs: [
+        "M2 9 L5.5 3 L8.5 6.5 L10 5.5 L14 9",
+        "M2 9 L5 3 L8 6 L11 6 L14 9",
+        "M2 6 C 4 2, 6 2, 8 6 S 12 10, 14 6",
+        "M2 9 L5 3 L8 9 L11 3 L14 9",
+        "M3 10 V7 M6 10 V5 M9 10 V6 M12 10 V3",
+        "M2.5 3.5 H13.5 V10 H2.5 Z M5.5 3.5 V7 M8 3.5 V7 M10.5 3.5 V7",
+        "M4.5 1.5 H11.5 V12 H4.5 Z M4.5 6.5 H11.5",
+        "M8 2 V9 M5 6.5 L8 9.5 L11 6.5 M3 12 H13",
+        "M2 9 H5 V4 H8 V9 H11 V4 H14",
+    ];
+    out property <[color]> source-colors: [#a271b3, #c9708f, #d9c96a, #5fb5a3, #d8875a, #9cbf63, #6b98d8, #7fb0d0, #c8c8cc];
+    out property <[string]> source-names: ["Env 2", "Amp Env", "LFO 1", "LFO 2", "Velocity", "Key", "Mod Wheel", "Aftertouch", "Random"];
+}
+
+component SourceGlyph inherits Path {
+    in property <int> src;      // 1..9
+    width: 15px; height: 13px;
+    viewbox-x: 0; viewbox-y: 0; viewbox-width: 16; viewbox-height: 13;
+    commands: root.src > 0 ? SynthStyle.glyphs[root.src - 1] : "M0 0";
+    stroke: root.src > 0 ? SynthStyle.source-colors[root.src - 1] : transparent;
+    stroke-width: 1.2px; fill: transparent;
+    stroke-line-cap: round; stroke-line-join: round;
+}
+
+// Pill: optional prefix label, value, chevron; optional power ring (effect tabs) or source glyph.
+component Pill inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <int> ring: -1;        // -1 none, 0 off, 1 on
+    in property <int> glyph: 0;        // source glyph (route rows)
+    in property <bool> outline;        // selected effect tab
+    in property <bool> chevron: true;
+    callback open(length, length, length);
+    callback ring-clicked;
+    // Right press on the pill or its ring (window coordinates): the control menu.
+    callback context(length, length);
+    callback ring-context(length, length);
+    height: 20px;
+    border-radius: 10px;
+    background: SynthStyle.control;
+    border-width: root.outline ? 1px : 0;
+    border-color: Studio.synth-card.accent;
+    drop-shadow-blur: 3px;
+    drop-shadow-color: #00000040;
+    property <length> lead: root.ring >= 0 ? 24px : root.glyph > 0 ? 25px : 7.5px;
+    Rectangle { x: 6px; y: 0; width: parent.width - 12px; height: 0.5px; background: SynthStyle.control-edge; }
+    TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.context(self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y); } }
+        clicked => { root.open(root.absolute-position.x, (root.absolute-position.y - Studio.menu-dy) + root.height + 2px, root.width); }
+    }
+    if root.ring >= 0: Rectangle {
+        x: 6px; y: 3px; width: 14px; height: 14px; border-radius: 7px;
+        border-width: 1.2px; border-color: root.ring == 1 ? Studio.synth-card.accent : #8a8b90;
+        if root.ring == 1: Rectangle { x: 3.5px; y: 3.5px; width: 7px; height: 7px; border-radius: 3.5px; background: Studio.synth-card.accent; }
+        TouchArea {
+            pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.ring-context(self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y); } }
+            clicked => { root.ring-clicked(); }
+        }
+    }
+    if root.glyph > 0: SourceGlyph { x: 7px; y: 3.5px; src: root.glyph; }
+    label-text := Text { x: root.lead; y: 0; height: 20px; text: root.label; color: SynthStyle.label; font-size: 7.6px; font-weight: 500; vertical-alignment: center; }
+    Text {
+        x: root.label == "" ? root.lead : root.lead + label-text.preferred-width + 4.5px; y: 0; height: 20px;
+        text: root.value; color: root.ring == 0 ? SynthStyle.dim : SynthStyle.value; font-size: 8px; font-weight: 600; vertical-alignment: center;
+    }
+    if root.chevron: Icon { x: root.width - 16px; y: 4px; width: 12px; height: 12px; d: Icons.chevron-down; ink: SynthStyle.dim; stroke-width: 1.2px; }
+}
+
+// Knob + readout + caption. Knob centre at local (30, 19); modulation rings and dots from Rust.
+component SynthKnobView inherits Rectangle {
+    in property <SynthKnobItem> k;
+    property <float> norm: Studio.synth-params[root.k.idx].norm;
+    property <bool> bip: Studio.synth-params[root.k.idx].bipolar;
+    property <float> r: 12.76;
+    property <float> angle: -135 + root.norm * 270;
+    property <float> from: root.bip ? 0 : -135;
+    property <float> lo-a: -135 + root.k.band-lo * 270;
+    property <float> hi-a: -135 + root.k.band-hi * 270;
+    property <float> dot-a: -135 + root.k.dot * 270;
+    property <float> start;
+    property <bool> moved;
+    width: 60px; height: 66px;
+    opacity: root.k.dim ? 0.45 : 1;
+    if root.k.lit: Rectangle {
+        x: 30px - 15px; y: 19px - 15px; width: 30px; height: 30px; border-radius: 15px;
+        border-width: 1px; border-color: Studio.synth-lit-color;
+    }
+    // Modulation rings (Rust): per source a groove, its reach and a fill to where it holds the dial.
+    for a in root.k.arcs: Path {
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        commands: a.d; stroke: a.c; stroke-width: 1.49px; fill: transparent; stroke-line-cap: butt;
+    }
+    // The dial: the "xs" knob centred at (30, 19), at the card's 776.5 / 920 scale: a 270
+    // degree groove at r 15.12, a flat 24 pt body with a soft shadow, the value arc and the pointer.
+    Path {
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: #ffffff0d; stroke-width: 1.49px; fill: transparent; stroke-line-cap: butt;
+        MoveTo { x: 30 + root.r * sin(-135deg); y: 19 - root.r * cos(-135deg); }
+        ArcTo { x: 30 + root.r * sin(135deg); y: 19 - root.r * cos(135deg); radius-x: root.r; radius-y: root.r; large-arc: true; sweep: true; }
+    }
+    Rectangle {
+        x: 19.87px; y: 8.87px; width: 20.26px; height: 20.26px;
+        border-radius: 10.13px; background: #232426; border-width: 0.25px; border-color: #ffffff0d;
+        drop-shadow-offset-y: 2.03px; drop-shadow-blur: 6.08px; drop-shadow-color: #00000080;
+    }
+    if abs(root.angle - root.from) > 0.5: Path {
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: root.k.accent; stroke-width: 1.49px; fill: transparent; stroke-line-cap: butt;
+        MoveTo { x: 30 + root.r * sin(root.from * 1deg); y: 19 - root.r * cos(root.from * 1deg); }
+        ArcTo {
+            x: 30 + root.r * sin(root.angle * 1deg); y: 19 - root.r * cos(root.angle * 1deg);
+            radius-x: root.r; radius-y: root.r; large-arc: abs(root.angle - root.from) > 180; sweep: root.angle > root.from;
+        }
+    }
+    // What the routes sweep together, at 38 % of the track colour, and the live dot.
+    if root.k.band-on: Path {
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: root.k.accent.with-alpha(0.38); stroke-width: 1.49px; fill: transparent; stroke-line-cap: butt;
+        MoveTo { x: 30 + root.r * sin(root.lo-a * 1deg); y: 19 - root.r * cos(root.lo-a * 1deg); }
+        ArcTo {
+            x: 30 + root.r * sin(root.hi-a * 1deg); y: 19 - root.r * cos(root.hi-a * 1deg);
+            radius-x: root.r; radius-y: root.r; large-arc: root.hi-a - root.lo-a > 180; sweep: true;
+        }
+    }
+    Path {
+        x: 0; y: 0; width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: #ffffff; stroke-width: 1.27px; stroke-line-cap: round;
+        MoveTo { x: 30 + 6.72 * sin(root.angle * 1deg); y: 19 - 6.72 * cos(root.angle * 1deg); }
+        LineTo { x: 30 + 9.70 * sin(root.angle * 1deg); y: 19 - 9.70 * cos(root.angle * 1deg); }
+    }
+    if root.k.dot-on: Rectangle {
+        x: (30 + root.r * sin(root.dot-a * 1deg)) * 1px - 1.27px;
+        y: (19 - root.r * cos(root.dot-a * 1deg)) * 1px - 1.27px;
+        width: 2.53px; height: 2.53px; border-radius: 1.27px;
+        background: #fffffff2; border-width: 0.63px; border-color: #0000008c;
+    }
+    ta := TouchArea {
+        x: 6px; y: -4px; width: 48px; height: 46px;
+        mouse-cursor: ns-resize;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.start = root.norm; root.moved = false; }
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                Studio.synth-knob-menu(root.k.idx, self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { Studio.synth-param-end(root.k.idx, root.moved); }
+        }
+        moved => {
+            if (self.pressed) {
+                root.moved = true;
+                Studio.synth-param(root.k.idx, max(0, min(1, root.start + (self.pressed-y - self.mouse-y) / 1px / 150)));
+            }
+        }
+        double-clicked => { Studio.synth-param-reset(root.k.idx); }
+    }
+    if root.k.dots.length > 0 && !ta.has-hover: HorizontalLayout {
+        x: 0; y: 39px; width: root.width; height: 10px;
+        alignment: center; spacing: 6px;
+        for c in root.k.dots: Rectangle { width: 7px; height: 7px; y: 1.5px; border-radius: 3.5px; background: c; }
+    }
+    if root.k.dots.length == 0 || ta.has-hover: Text {
+        x: -8px; y: 37px; width: root.width + 16px; height: 14px; text: Studio.synth-params[root.k.idx].text;
+        color: root.k.accent; font-size: 10px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+    }
+    Text {
+        x: -8px; y: 53px; width: root.width + 16px; height: 14px; text: root.k.label; color: SynthStyle.caption;
+        font-size: 10.25px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+    }
+}
+
+// Vertical fader (relative drag, double-click resets). Groove 2.5 x 91 pt.
+component SynthFaderView inherits Rectangle {
+    in property <SynthFaderItem> f;
+    property <float> norm: Studio.synth-params[root.f.idx].norm;
+    property <float> start;
+    property <length> travel: 91px;
+    width: 40px; height: 124px;
+    Rectangle { x: 18.75px; y: 0; width: 2.5px; height: root.travel; border-radius: 1.25px; background: #3e3f43; }
+    Rectangle {
+        x: 18.75px; y: (1 - root.norm) * root.travel; width: 2.5px; height: root.norm * root.travel; border-radius: 1.25px;
+        background: Studio.synth-card.accent;
+    }
+    Rectangle { x: 14px; y: (1 - root.norm) * root.travel - 1.25px; width: 12px; height: 2.5px; border-radius: 1.25px; background: #ffffff; }
+    Text { x: -14px; y: 94.5px; width: root.width + 28px; height: 14px; text: Studio.synth-params[root.f.idx].text; color: Studio.synth-card.accent; font-size: 10.5px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    Text { x: -14px; y: 110px; width: root.width + 28px; height: 14px; text: root.f.label; color: SynthStyle.caption; font-size: 9.75px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+    TouchArea {
+        x: 0; y: -6px; width: root.width; height: root.travel + 12px;
+        mouse-cursor: ns-resize;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.start = root.norm; }
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                Studio.synth-knob-menu(root.f.idx, self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { Studio.synth-param-end(root.f.idx, true); }
+        }
+        moved => { if (self.pressed) { Studio.synth-param(root.f.idx, max(0, min(1, root.start + (self.pressed-y - self.mouse-y) / root.travel))); } }
+        double-clicked => { Studio.synth-param-reset(root.f.idx); }
+    }
+}
+
+// Segmented switch ("Wave  Sine | Triangle | Saw | Square").
+component Segmented inherits Rectangle {
+    in property <SynthSegItem> s;
+    height: 20px;
+    border-radius: 10px;
+    background: SynthStyle.control;
+    property <length> cell: (root.width - 4px) / max(1, root.s.options.length);
+    for o[i] in root.s.options: Rectangle {
+        x: 2px + i * root.cell; y: 2px; width: root.cell; height: 16px; border-radius: 8px;
+        background: i == root.s.sel ? Studio.synth-card.accent : transparent;
+        Text {
+            text: o; color: i == root.s.sel ? SynthStyle.ink-on-accent : SynthStyle.value;
+            font-size: 8.75px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+        }
+        TouchArea {
+            pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { Studio.synth-knob-menu(root.s.idx, self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y); } }
+            clicked => { Studio.synth-set(root.s.idx, root.s.first + i); }
+        }
+    }
+}
+
+// Picture: dark gradient, vertical grid, optional zero line, paths from Rust.
+component Scope inherits Rectangle {
+    in property <SynthScopeItem> s;
+    property <int> slot: root.s.slot;
+    border-radius: 3px;
+    clip: true;
+    background: @linear-gradient(180deg, #212125 0%, #18191d 100%);
+    for i in root.s.grid - 1: Rectangle { x: (i + 1) * root.width / root.s.grid - 0.5px; y: 0; width: 1px; height: root.height; background: #ffffff09; }
+    for i in root.s.hgrid - 1: Rectangle { x: 0; y: (i + 1) * root.height / root.s.hgrid - 0.5px; width: root.width; height: 1px; background: #ffffff09; }
+    if root.s.zero: Rectangle { x: 0; y: root.height / 2 - 0.5px; width: root.width; height: 1px; background: #ffffff12; }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        commands: Studio.synth-displays[root.slot].grid;
+        stroke: #ffffff10; stroke-width: 1px; fill: transparent;
+    }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        commands: Studio.synth-displays[root.slot].fill;
+        fill: Studio.synth-card.accent.transparentize(Studio.synth-displays[root.slot].dim ? 95% : 85%);
+        stroke: transparent;
+    }
+    // Grey dotted guides (for example the cutoff in the filter envelope picture).
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        commands: Studio.synth-displays[root.slot].marks;
+        stroke: #ffffff38; stroke-width: 1px; fill: transparent;
+    }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        commands: Studio.synth-displays[root.slot].ghost;
+        stroke: Studio.synth-card.accent.transparentize(55%); stroke-width: 1px; fill: transparent;
+    }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        commands: Studio.synth-displays[root.slot].line;
+        stroke: Studio.synth-card.accent.transparentize(Studio.synth-displays[root.slot].dim ? 60% : 0%);
+        stroke-width: 1.5px; stroke-line-join: round; fill: transparent;
+    }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 0; viewbox-y: 0; viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        commands: Studio.synth-displays[root.slot].dots;
+        stroke: Studio.synth-card.accent; stroke-width: 1.3px; fill: #1b1c20;
+    }
+    for l in Studio.synth-labels: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        if l.slot == root.slot: Text {
+            x: l.align == 0 ? l.x : l.align == 1 ? l.x - 30px : l.x - 60px; y: l.y; width: l.align == 0 ? 120px : 60px; height: 13px;
+            text: l.text; color: l.accent ? Studio.synth-card.accent : #8e8f94;
+            font-size: 7.75px; font-weight: 600; vertical-alignment: center;
+            horizontal-alignment: l.align == 0 ? TextHorizontalAlignment.left : l.align == 1 ? TextHorizontalAlignment.center : TextHorizontalAlignment.right;
+        }
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { Studio.synth-scope-drag(root.slot, 0, self.mouse-x, self.mouse-y); }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { Studio.synth-scope-drag(root.slot, 2, self.mouse-x, self.mouse-y); }
+        }
+        moved => { if (self.pressed) { Studio.synth-scope-drag(root.slot, 1, self.mouse-x, self.mouse-y); } }
+    }
+}
+
+// Two-state latch ("Retrigger  Off | On").
+component Latch inherits Rectangle {
+    in property <SynthLatchItem> l;
+    width: 60px; height: 66px;
+    Rectangle {
+        x: 17.5px; y: 10.5px; width: 25px; height: 17px; border-radius: 8.5px;
+        background: root.l.on ? Studio.synth-card.accent : SynthStyle.control;
+        Text { text: root.l.on ? "On" : "Off"; color: root.l.on ? SynthStyle.ink-on-accent : SynthStyle.dim; font-size: 8.5px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea {
+            pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { Studio.synth-knob-menu(root.l.idx, self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y); } }
+            clicked => { Studio.synth-toggle(root.l.idx); }
+        }
+    }
+    Text { x: -8px; y: 53px; width: root.width + 16px; height: 14px; text: root.l.label; color: SynthStyle.caption; font-size: 10.25px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// ---------------------------------------------------------------- the card
+export component SynthDevice inherits Rectangle {
+    width: 776.5px; height: 265px;
+    border-radius: 6px;
+    background: SynthStyle.card;
+    border-width: 0.5px;
+    border-color: SynthStyle.card-edge;
+
+    // ---- header: the shared device card header (device_panel.slint) ----
+    CardHeader { x: 0; y: 0; width: root.width; card: Studio.synth-card; }
+
+    // ---- category list ----
+    Rectangle { x: 106.5px; y: 27px; width: 0.5px; height: root.height - 27px; background: SynthStyle.line; }
+    for cat[i] in [
+        { name: "Oscillators", d: "M1 9 L6 1.5 L11 9 L16 1.5 L21 9" },
+        { name: "Sub & Noise", d: "M1 5 C 4 0, 7 0, 11 5 S 18 10, 21 5" },
+        { name: "Filter", d: "M1 3 H11 C 14 3, 15 4, 16.5 9 H21" },
+        { name: "Envelopes", d: "M1 9 L1 2 C 2.5 7, 4 7, 6 7 H14 L15 9 H21" },
+        { name: "LFOs", d: "M1 7 C 2 1, 4 1, 5 5 S 8 9, 9 5 S 12 1, 13 5 S 16 9, 17 5 S 20 1, 21 3" },
+        { name: "Modulation", d: "M2 3.5 h0.1 M7.5 3.5 h0.1 M13 3.5 h0.1 M18.5 3.5 h0.1 M2 7.5 h0.1 M7.5 7.5 h0.1 M13 7.5 h0.1 M18.5 7.5 h0.1" },
+        { name: "Macros", d: "M5.5 2.5 a3 3 0 1 1 0 6 a3 3 0 1 1 0 -6 z M11 2.5 a3 3 0 1 1 0 6 a3 3 0 1 1 0 -6 z M16.5 2.5 a3 3 0 1 1 0 6 a3 3 0 1 1 0 -6 z" },
+        { name: "Voice", d: "M8.5 1.5 v7.5 M11 1.5 v7.5 M13.5 1.5 v7.5" },
+        { name: "Effects", d: "M1 5 C 3 0, 5 0, 7 5 C 8.5 8, 10 8, 11.5 5 C 13 2.5, 14.5 2.5, 16 5 C 17.5 7, 19 7, 21 5" },
+    ]: Rectangle {
+        x: 0; y: 31.85px + i * 25.3px; width: 106px; height: 25.3px;
+        property <bool> sel: Studio.synth-page == i;
+        Path {
+            x: 10.5px; y: (parent.height - 10px) / 2; width: 21.5px; height: 10px;
+            viewbox-x: 1; viewbox-y: 1; viewbox-width: 20; viewbox-height: 8;
+            commands: cat.d;
+            stroke: parent.sel ? #ffffff : SynthStyle.category-icon;
+            stroke-width: i == 5 ? 2.2px : 1.2px;
+            stroke-line-cap: round; stroke-line-join: round;
+            fill: transparent;
+            opacity: parent.sel ? 1 : cat-ta.has-hover ? 0.7 : 0.45;
+        }
+        Text { x: 38.5px; y: 0; height: parent.height; text: cat.name; color: parent.sel ? #ffffff : cat-ta.has-hover ? #a3a4a9 : SynthStyle.category; font-size: 10px; font-weight: parent.sel ? 700 : 600; vertical-alignment: center; }
+        cat-ta := TouchArea { clicked => { Studio.synth-page-select(i); } }
+    }
+
+    // ---- page (laid out by src/synth.rs) ----
+    if Studio.synth-split > 0: Rectangle { x: Studio.synth-split; y: 35px; width: 0.5px; height: 224px; background: SynthStyle.line; }
+    for t in Studio.synth-texts: Text {
+        x: t.x; y: t.y; width: t.w; height: 20px; text: t.text;
+        color: t.style == 0 ? SynthStyle.title : t.style == 1 ? SynthStyle.label : t.style == 2 ? SynthStyle.caption : SynthStyle.dim;
+        font-size: t.style == 0 ? 9.5px : t.style == 2 ? 9.75px : 7.6px;
+        font-weight: t.style == 1 ? 500 : 600;
+        letter-spacing: t.style == 1 ? 0.5px : 0;
+        horizontal-alignment: t.align == 0 ? left : t.align == 1 ? center : right;
+        vertical-alignment: center;
+    }
+    for s in Studio.synth-scopes: Scope { x: s.x; y: s.y; width: s.w; height: s.h; s: s; }
+    for f in Studio.synth-faders: SynthFaderView { x: f.x - 20px; y: f.y; f: f; }
+    for k in Studio.synth-knobs: SynthKnobView { x: k.x - 30px; y: k.y - 19px; k: k; }
+    for l in Studio.synth-latches: Latch { x: l.x - 30px; y: l.y - 19px; l: l; }
+    for g in Studio.synth-segs: Segmented { x: g.x; y: g.y; width: g.w; s: g; }
+    for p in Studio.synth-pills: Pill {
+        x: p.x; y: p.y; width: p.w; label: p.label; value: p.value; ring: p.ring; outline: p.outline; chevron: p.chevron;
+        open(x, y, w) => { Studio.synth-pill(p.action, p.arg, x, y, w); }
+        ring-clicked => { Studio.synth-toggle(p.ring-idx); }
+        context(x, y) => { Studio.synth-pill-menu(p.action, p.arg, x, y); }
+        ring-context(x, y) => { Studio.synth-knob-menu(p.ring-idx, x, y); }
+    }
+
+    // ---- Modulation page: route rows ----
+    if Studio.synth-page == 5: Flickable {
+        x: 112px; y: 35px; width: 618px; height: 224px;
+        content-height: max(self.height, Studio.synth-add-y + 30px);
+        for r in Studio.synth-routes: Rectangle {
+            x: 0; y: r.y; width: parent.width; height: 20px;
+            property <length> bar-x: 317.5px;
+            property <length> bar-w: 233px;
+            row-ta := TouchArea { }
+            Text { x: 4px; width: 12px; text: r.slot; color: SynthStyle.dim; font-size: 9.5px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+            Rectangle {
+                x: 27px; y: 3px; width: 14px; height: 14px; border-radius: 7px;
+                border-width: 1.2px; border-color: r.on ? Studio.synth-card.accent : #8a8b90;
+                if r.on: Rectangle { x: 3.5px; y: 3.5px; width: 7px; height: 7px; border-radius: 3.5px; background: Studio.synth-card.accent; }
+                TouchArea {
+                    pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { Studio.synth-knob-menu(r.on-idx, self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y); } }
+                    clicked => { Studio.synth-toggle(r.on-idx); }
+                }
+            }
+            Pill {
+                x: 51px; width: 104px; glyph: r.source; value: r.source-text;
+                open(x, y, w) => { Studio.synth-pill(6, r.slot, x, y, w); }
+                context(x, y) => { Studio.synth-pill-menu(6, r.slot, x, y); }
+            }
+            Path {
+                x: 166px; y: 4px; width: 14px; height: 12px;
+                viewbox-x: 0; viewbox-y: 0; viewbox-width: 14; viewbox-height: 12;
+                commands: "M1 6 H12 M8 2 L12 6 L8 10"; stroke: SynthStyle.dim; stroke-width: 1.1px; fill: transparent;
+                stroke-line-cap: round; stroke-line-join: round;
+            }
+            Pill {
+                x: 189px; width: 118px; value: r.target-text;
+                open(x, y, w) => { Studio.synth-pill(7, r.slot, x, y, w); }
+                context(x, y) => { Studio.synth-pill-menu(7, r.slot, x, y); }
+            }
+            Rectangle { x: parent.bar-x; y: 9.25px; width: parent.bar-w; height: 1.5px; background: #3a3b40; }
+            Rectangle { x: parent.bar-x + parent.bar-w / 2 - 0.25px; y: 5px; width: 0.5px; height: 10px; background: #6a6b70; }
+            Rectangle {
+                x: parent.bar-x + parent.bar-w / 2 + min(0, r.amount) * parent.bar-w / 2; y: 8px;
+                width: abs(r.amount) * parent.bar-w / 2; height: 4px; border-radius: 1px; background: Studio.synth-card.accent;
+            }
+            TouchArea {
+                x: parent.bar-x - 4px; width: parent.bar-w + 8px; mouse-cursor: ew-resize;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { Studio.synth-knob-menu(r.amount-idx, self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y); }
+                    if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { Studio.synth-param-end(r.amount-idx, true); }
+                }
+                moved => { if (self.pressed) { Studio.synth-param(r.amount-idx, max(0, min(1, (self.mouse-x - 4px) / parent.bar-w))); } }
+                double-clicked => { Studio.synth-param-reset(r.amount-idx); }
+            }
+            Text { x: 560px; width: 34px; text: r.text; color: Studio.synth-card.accent; font-size: 10px; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+            if row-ta.has-hover || rm-ta.has-hover: Icon {
+                x: 602px; y: 5px; width: 10px; height: 10px; d: Icons.close; ink: SynthStyle.dim; stroke-width: 1.3px;
+            }
+            rm-ta := TouchArea { x: 598px; width: 18px; clicked => { Studio.synth-remove(0, r.slot); } }
+        }
+        if Studio.synth-add-show: Rectangle {
+            x: 4px; y: Studio.synth-add-y; width: 110px; height: 20px;
+            Text { x: 0; text: "+"; color: SynthStyle.dim; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+            Text { x: 15px; text: "Add modulation"; color: add-ta.has-hover ? SynthStyle.value : SynthStyle.dim; font-size: 10px; font-weight: 600; vertical-alignment: center; }
+            add-ta := TouchArea { clicked => { Studio.synth-pill(8, 0, self.absolute-position.x, (self.absolute-position.y - Studio.menu-dy) + 22px, 160px); } }
+        }
+        if !Studio.synth-add-show: Text { x: 4px; y: Studio.synth-add-y; height: 20px; text: "Slots: Full"; color: SynthStyle.dim; font-size: 9.5px; font-weight: 600; vertical-alignment: center; }
+    }
+
+    // ---- Macros page: macro selection ring, mapping rows ----
+    if Studio.synth-page == 6: Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        for i in 8: Rectangle {
+            x: 117.7px + mod(i, 4) * 75.5px; y: 80px + floor(i / 4) * 81px; width: 68px; height: 73.5px;
+            border-radius: 4px;
+            border-width: i == Studio.synth-macro-sel ? 1px : 0;
+            border-color: #e9799a;
+        }
+        // Macro names: click opens the name list.
+        for i in 8: TouchArea {
+            x: 117.7px + mod(i, 4) * 75.5px + 4px; y: 80px + floor(i / 4) * 81px + 54px; width: 60px; height: 15px;
+            clicked => { Studio.synth-macro-select(i); Studio.synth-pill(4, i, self.absolute-position.x - 4px, (self.absolute-position.y - Studio.menu-dy) + 17px, 150px); }
+        }
+        Rectangle { x: 433px; y: 55.5px; width: 295px; height: 0.5px; background: SynthStyle.line; }
+        Flickable {
+            x: 433px; y: 60px; width: 296px; height: 199px;
+            content-height: max(self.height, Studio.synth-add-y + 26px);
+            for m in Studio.synth-map-rows: Rectangle {
+                x: 0; y: m.y; width: parent.width; height: m.heading ? 16px : 20px;
+                if m.heading: Text { x: 1.5px; text: m.label; color: SynthStyle.title; font-size: 9.5px; font-weight: 600; vertical-alignment: center; }
+                if !m.heading: Rectangle {
+                    mrow-ta := TouchArea { }
+                    Text { x: 1.5px; text: m.label; color: SynthStyle.caption; font-size: 9.75px; font-weight: 600; vertical-alignment: center; }
+                    if mrow-ta.has-hover || mrm-ta.has-hover: Icon {
+                        x: 160px; y: 5px; width: 10px; height: 10px; d: Icons.close; ink: SynthStyle.dim; stroke-width: 1.3px;
+                    }
+                    mrm-ta := TouchArea { x: 156px; width: 18px; clicked => { Studio.synth-remove(1, m.slot); } }
+                    for e[j] in [{ idx: m.from-idx, v: m.from, t: m.from-text, x: 178px }, { idx: m.to-idx, v: m.to, t: m.to-text, x: 243px }]: Rectangle {
+                        x: e.x; y: 2px; width: 50px; height: 16px; border-radius: 2px; clip: true;
+                        background: #3a2a31;
+                        Rectangle { x: 0; width: e.v * parent.width; background: #7a4a5c; }
+                        Text { text: e.t; color: #f2f2f4; font-size: 8.25px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                        property <float> start;
+                        TouchArea {
+                            mouse-cursor: ew-resize;
+                            pointer-event(ev) => {
+                                if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                                    Studio.synth-knob-menu(e.idx, self.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) + self.mouse-y);
+                                }
+                                if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) { parent.start = e.v; }
+                                if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left) { Studio.synth-param-end(e.idx, true); }
+                            }
+                            moved => { if (self.pressed) { Studio.synth-param(e.idx, max(0, min(1, parent.start + (self.mouse-x - self.pressed-x) / 120px))); } }
+                            double-clicked => { Studio.synth-param-reset(e.idx); }
+                        }
+                    }
+                    Path {
+                        x: 231px; y: 6px; width: 9px; height: 8px;
+                        viewbox-x: 0; viewbox-y: 0; viewbox-width: 9; viewbox-height: 8;
+                        commands: "M1 4 H8 M5 1 L8 4 L5 7"; stroke: SynthStyle.dim; stroke-width: 1px; fill: transparent;
+                    }
+                }
+            }
+            if Studio.synth-add-show: Rectangle {
+                x: 0; y: Studio.synth-add-y; width: 110px; height: 20px;
+                Text { x: 0; text: "+"; color: SynthStyle.dim; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+                Text { x: 15px; text: "Add mapping"; color: madd-ta.has-hover ? SynthStyle.value : SynthStyle.dim; font-size: 10px; font-weight: 600; vertical-alignment: center; }
+                madd-ta := TouchArea { clicked => { Studio.synth-pill(5, 0, self.absolute-position.x, (self.absolute-position.y - Studio.menu-dy) + 22px, 200px); } }
+            }
+            if !Studio.synth-add-show: Text { x: 0; y: Studio.synth-add-y; height: 20px; text: "Mappings: Full"; color: SynthStyle.dim; font-size: 9.5px; font-weight: 600; vertical-alignment: center; }
+        }
+    }
+
+    // ---- modulation sources drawer: click lights a source, drag onto a knob adds a route ----
+    rail := Rectangle {
+        property <bool> open: rail-ta.has-hover || Studio.synth-ghost-show;
+        x: root.width - 2px - self.width; y: 31.5px; width: open ? 115.5px : 29px; height: 229.5px; border-radius: 14.5px;
+        background: SynthStyle.control;
+        animate width { duration: 120ms; easing: ease-out; }
+        rail-ta := TouchArea { }
+        Text { x: 0; y: 5.5px; width: parent.width; height: 14px; text: "Mod"; color: #9f9fa2; font-size: 8.25px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+        // Full-width divider under the "Mod" label, centred in the gap between the label
+        // (ends at 19.5) and the first source row's highlight (starts at 28.5).
+        Rectangle { x: 0; y: 23.75px; width: parent.width; height: 0.5px; background: #424347; }
+        for g[i] in 9: Rectangle {
+            x: 0; y: 27.5px + i * 22px; width: rail.width; height: 22px;
+            property <bool> lit: Studio.synth-lit == i + 1;
+            Rectangle { x: 3px; y: 1px; width: parent.width - 6px; height: 20px; border-radius: 10px; background: parent.lit ? #ffffff14 : src-ta.has-hover ? #ffffff0a : transparent; }
+            if rail.open: Text { x: 12px; height: parent.height; text: SynthStyle.source-names[i]; color: parent.lit ? #ffffff : SynthStyle.value; font-size: 8.75px; font-weight: 600; vertical-alignment: center; }
+            SourceGlyph { x: rail.width - 22px; y: 4.5px; src: i + 1; }
+            src-ta := TouchArea {
+                mouse-cursor: grab;
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                        Studio.synth-rail(i + 1, 0, self.absolute-position.x - root.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) - (root.absolute-position.y - Studio.menu-dy) + self.mouse-y);
+                    }
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                        Studio.synth-rail(i + 1, 2, self.absolute-position.x - root.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) - (root.absolute-position.y - Studio.menu-dy) + self.mouse-y);
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        Studio.synth-rail(i + 1, 1, self.absolute-position.x - root.absolute-position.x + self.mouse-x, (self.absolute-position.y - Studio.menu-dy) - (root.absolute-position.y - Studio.menu-dy) + self.mouse-y);
+                    }
+                }
+            }
+        }
+    }
+    if Studio.synth-ghost-show: Rectangle {
+        x: Studio.synth-ghost-x + 8px; y: Studio.synth-ghost-y + 8px; width: 74px; height: 18px; border-radius: 9px;
+        background: #2f3036; drop-shadow-blur: 6px; drop-shadow-color: #00000080;
+        SourceGlyph { x: 5px; y: 2.5px; src: Studio.synth-ghost-src; }
+        Text { x: 23px; text: Studio.synth-ghost-src > 0 ? SynthStyle.source-names[Studio.synth-ghost-src - 1] : ""; color: #f0f0f2; font-size: 8.5px; font-weight: 600; vertical-alignment: center; }
+    }
+}
+
+// Popup list for the dropdowns, menus and the preset browser (state owned by Rust).
+export component SynthMenuList inherits Rectangle {
+    in property <[MenuItem]> items;
+    in property <length> content-h;
+    callback picked(int);
+    border-radius: 7px;
+    background: #222327;
+    border-width: 0.5px;
+    border-color: #3a3b40;
+    drop-shadow-blur: 14px;
+    drop-shadow-color: #00000090;
+    clip: true;
+    Flickable {
+        content-height: root.content-h;
+        for it[i] in root.items: Rectangle {
+            x: 4px; y: it.y; width: root.width - 8px; height: 20.5px;
+            if it.separator: Rectangle { x: 6px; y: -2px; width: parent.width - 12px; height: 0.5px; background: #3a3b40; }
+            Rectangle { border-radius: 4px; background: ta.has-hover && it.enabled ? Tokens.accent : transparent; }
+            Text { x: it.submenu ? 18px : 10px; text: it.label; color: it.enabled ? #f0f0f2 : #7f8085; font-size: it.enabled ? 9.5px : 8.5px; font-weight: 600; vertical-alignment: center; }
+            Text { x: parent.width - 10px - self.preferred-width; text: it.shortcut; color: #c9c9cc; font-size: 9px; vertical-alignment: center; }
+            ta := TouchArea { enabled: it.enabled; clicked => { root.picked(i); } }
+        }
+    }
+}

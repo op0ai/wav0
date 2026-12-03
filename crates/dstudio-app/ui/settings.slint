@@ -1,0 +1,838 @@
+// Settings window as an in-app modal panel (see src/settings.rs for why), drawn at the
+// settings window rect: x 255, y 6.5, 960 pt wide (216.75 / 5.5 / 816 in 85 % units), running
+// off the bottom of the main window. Sidebar 187; the General, Audio, MIDI, Plugins, Shortcuts
+// and Privacy pages are real; Downloads says there is nothing to download yet.
+import { Tokens } from "tokens.slint";
+import { Icon, Icons } from "widgets.slint";
+import { Studio, ChoiceItem, MidiInputRow, PluginRow, ShortcutKey, ShortcutRow } from "studio.slint";
+
+// Checkable popup list (Settings dropdowns, the inspector "In" selector).
+export component ChoiceList inherits Rectangle {
+    in property <[ChoiceItem]> items;
+    in property <length> font-size: 10px;
+    in property <length> text-x: 10px;
+    in property <length> check-x: 20.5px; // from the right edge
+    in property <int> active: -1;          // keyboard highlight row
+    // Height of all the rows when it is more than fits (the list scrolls); 0 = they fit.
+    in property <length> content-height: 0px;
+    callback picked(int);
+    border-radius: 6px;
+    background: Tokens.bg-raised;
+    border-width: 0.5px;
+    border-color: @linear-gradient(180deg, Tokens.popup-border-top 0%, Tokens.popup-border 8%);
+    drop-shadow-blur: 10px;
+    drop-shadow-color: #00000070;
+    drop-shadow-offset-y: 2px;
+    accessible-role: list;
+    Flickable {
+    content-height: max(self.height, root.content-height);
+    interactive: root.content-height > self.height;
+    for it[i] in root.items: Rectangle {
+        x: 3px; y: it.y; width: root.width - 6px; height: it.h;
+        accessible-role: button;
+        accessible-label: it.label;
+        accessible-checked: it.checked;
+        accessible-action-default => { if (!it.hint) { root.picked(i); } }
+        if !it.hint: Rectangle { border-radius: 4px; background: ta.has-hover || i == root.active ? Tokens.accent : transparent; }
+        Text {
+            x: root.text-x - 3px; width: parent.width - root.text-x - root.check-x;
+            text: it.label; color: it.hint ? Tokens.text-secondary : #ffffff;
+            font-size: it.hint ? 8.5px : root.font-size; font-weight: it.hint ? 400 : 500;
+            vertical-alignment: center; wrap: it.hint ? word-wrap : no-wrap; overflow: elide;
+        }
+        if it.checked: Icon { x: parent.width - root.check-x + 3px; y: (parent.height - 11px) / 2 + 0.75px; width: 11px; height: 11px; d: Icons.check; ink: #ffffff; stroke-width: 1.6px; }
+        ta := TouchArea { enabled: !it.hint; clicked => { root.picked(i); } }
+    }
+    }
+}
+
+component Dropdown inherits Rectangle {
+    in property <string> text;
+    in property <int> field;
+    height: 28.5px;
+    border-radius: 6px;
+    background: #28282b;
+    border-width: 0.5px;
+    border-color: #3d3e40;
+    accessible-role: combobox;
+    accessible-value: root.text;
+    Text { x: 10.5px; text: root.text; color: #ececee; font-size: 11px; font-weight: 400; vertical-alignment: center; letter-spacing: 0.2px; }
+    Icon { x: parent.width - 21.5px; y: (parent.height - 10px) / 2; width: 10px; height: 10px; d: Icons.chevron-down; ink: #b5b5b8; stroke-width: 1.5px; }
+    if root.field >= 0: TouchArea { clicked => { Studio.settings-dropdown(root.field); } }
+}
+
+component FieldLabel inherits Text {
+    color: #ececee;
+    font-size: 10px;
+    font-weight: 600;
+    vertical-alignment: center;
+    height: 14px;
+}
+
+// Toggle switch (Settings). The owner keeps `on`, so it survives page changes.
+component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled();
+    in property <string> label;
+    width: 20.5px; height: 10px; border-radius: 5px;
+    background: root.on ? #2752f5 : #4a4b4f;
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: checkbox; accessible-label: root.label; accessible-checked: root.on; accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.toggled(); } }
+    Rectangle { x: root.on ? parent.width - self.width - 1px : 1px; y: 1px; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; }
+    // Keyboard: Tab reaches the switch, Space or Return flips it; other keys go on to the app.
+    // Below the TouchArea so clicks still reach it.
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.toggled(); return accept; }
+            reject
+        }
+    }
+    TouchArea { enabled: root.enabled; clicked => { root.toggled(); } }
+    if keys.has-focus: Rectangle {
+        x: -2px; y: -2px; width: root.width + 4px; height: root.height + 4px; border-radius: (root.height + 4px) / 2;
+        border-width: 1px; border-color: #7f9cff;
+    }
+}
+
+// Setting row label with an (i) after it. Hovering the (i) shows one sentence about the setting
+// (roadmap G12): the `help` of its entry in src/settings_search.rs ENTRIES, found by `setting`.
+// The bubble itself is drawn by SettingsPanel, above every page.
+component RowLabel inherits Rectangle {
+    in property <string> text;
+    in property <bool> heading;
+    // A setting DStudio can't back (shown disabled).
+    in property <bool> dim;
+    // The setting's label in ENTRIES, when the text shown differs (a count after it).
+    in property <string> setting: root.text;
+    property <string> help: root.dim ? "Not available in Device." : Studio.settings-help(root.setting);
+    height: 14px;
+    width: info.x + info.width;
+    t := Text {
+        x: 0; text: root.text; color: root.heading ? #ececee : #e5e5e8; font-size: root.heading ? 10px : 10.25px;
+        font-weight: root.heading ? 600 : 400; vertical-alignment: center; letter-spacing: root.heading ? 0 : 0.15px;
+        opacity: root.dim ? 0.4 : 1;
+    }
+    info := Rectangle {
+        x: t.preferred-width + 6px; y: 2.75px; width: 8.5px; height: 8.5px; border-radius: 4.25px;
+        border-width: 0.75px; border-color: tip-ta.has-hover ? #b5b5b8 : #767678;
+        opacity: root.dim ? 0.4 : 1;
+        visible: root.help != "";
+        accessible-role: AccessibleRole.text; accessible-label: "About " + root.setting; accessible-description: root.help;
+        Text { text: "i"; color: tip-ta.has-hover ? #b5b5b8 : #767678; font-size: 6px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        // A little larger than the badge, so it is easy to hit.
+        tip-ta := TouchArea {
+            x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+            // Shown at once (the (i) is there for nothing else), hidden when the pointer leaves.
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.move && Studio.settings-tip != root.help) {
+                    Studio.settings-tip = root.help;
+                    Studio.settings-tip-x = info.absolute-position.x;
+                    Studio.settings-tip-y = info.absolute-position.y + info.height;
+                }
+            }
+            changed has-hover => {
+                if (!self.has-hover && Studio.settings-tip == root.help) {
+                    Studio.settings-tip = "";
+                }
+            }
+        }
+    }
+}
+
+component SmallSelect inherits Rectangle {
+    in property <string> text;
+    width: 117.5px; height: 17.25px; border-radius: 8.6px; background: #292a2f;
+    Text { x: 9.5px; text: root.text; color: #d0d0d1; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+    Icon { x: parent.width - 16px; y: (parent.height - 8px) / 2; width: 8px; height: 8px; d: Icons.chevron-down; ink: #a6a8ac; stroke-width: 1.4px; }
+}
+
+// Search settings (src/settings_search.rs): a soft highlight behind a row whose label (or one of
+// its keywords) matches the query. `label` must be the setting's label in ENTRIES; a test reads
+// these elements to keep the table complete.
+component SearchHit inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    x: 12px;
+    border-radius: 6px;
+    background: #2752f533;
+    visible: root.enabled && Studio.settings-search != "" && Studio.settings-row-hit(Studio.settings-search, root.label);
+}
+
+// General page. Startup, Projects folder, Playhead on stop, Sections move clips, the three
+// plugin window switches, the Assistant's listen switch and the Voice rows work (prefs.general,
+// prefs.voice). (No sample licensing row: Device has no online service, roadmap Q3.)
+component GeneralPage inherits Rectangle {
+    property <length> sw-x: root.width - 20.5px - 22.5px;
+    FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "General"; font-size: 17.25px; font-weight: 700; }
+    for s in [
+        { t: "Startup", y: 71.3px }, { t: "Projects", y: 145.4px }, { t: "Transport", y: 205.4px },
+        { t: "Timeline annotations", y: 265.3px }, { t: "Plugin windows", y: 319.8px }, { t: "Assistant", y: 414.7px },
+    ]: FieldLabel { x: 20.5px; y: s.y; text: s.t; }
+    for y in [135.3px, 195.2px, 255.2px, 309.7px, 403.9px]: Rectangle { x: 20.5px; y: y; width: root.width - 41px; height: 0.75px; background: #2c2d30; }
+    // k: index into Studio.general-on, -1 = not available in DStudio (off, disabled).
+    for r in [
+        { t: "Always load last session", y: 88.4px, k: 0 }, { t: "Check for updates at launch", y: 108px, k: 5 },
+        { t: "Sections move clips", y: 282.5px, k: 4 }, { t: "Auto-show third-party effect windows", y: 336.9px, k: 1 },
+        { t: "Auto-show built-in effect windows", y: 356.5px, k: 2 }, { t: "Keep plugin windows on top", y: 376.7px, k: 3 },
+        { t: "Let the assistant listen to audio", y: 431.8px, k: 7 }, { t: "Let AI apps control Device", y: 451.4px, k: 6 }, { t: "Hold talk key to record", y: 538.9px, k: 8 },
+        { t: "Auto-send", y: 559.1px, k: 9 },
+    ]: Rectangle {
+        x: 0; y: r.y; width: root.width; height: 14px;
+        SearchHit { y: -5px; width: parent.width - 24px; height: 24px; label: r.t; enabled: r.k >= 0; }
+        RowLabel { x: 20.5px; y: 0; text: r.t; dim: r.k < 0; }
+        Switch { x: root.sw-x; y: 2px; on: r.k >= 0 && Studio.general-on[r.k]; enabled: r.k >= 0; label: r.t; toggled => { Studio.general-toggle(r.k); } }
+    }
+    // Projects folder: where Save starts and what the browser's Projects tab lists.
+    SearchHit { y: 159.1px; width: root.width - 24px; height: 26px; label: "Projects folder"; }
+    SearchHit { y: 219.1px; width: root.width - 24px; height: 26px; label: "Playhead on stop"; }
+    RowLabel { x: 20.5px; y: 165px; text: "Projects folder"; }
+    Rectangle {
+        x: root.width - 20.5px - 60px - 8.5px - 250px; y: 163.4px; width: 250px; height: 17.25px; border-radius: 8.6px; background: #292a2f;
+        Text {
+            x: 10px; width: parent.width - 20px; text: Studio.general-projects-folder; color: #d0d0d1; font-size: 10px; font-weight: 500;
+            vertical-alignment: center; overflow: elide;
+        }
+    }
+    Rectangle {
+        x: root.width - 20.5px - 60px; y: 163.4px; width: 60px; height: 17.25px; border-radius: 8.6px;
+        background: choose-ta.has-hover ? #34353b : #292a2f;
+        accessible-role: button; accessible-label: "Choose projects folder";
+        Text { text: "Choose…"; color: #e5e5e8; font-size: 10px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        choose-ta := TouchArea { mouse-cursor: pointer; clicked => { Studio.general-choose-projects-folder(); } }
+    }
+    RowLabel { x: 20.5px; y: 225px; text: "Playhead on stop"; }
+    Rectangle {
+        x: root.width - 20.5px - 172.5px; y: 223.4px; width: 172.5px; height: 17.25px; border-radius: 8.6px; background: #292a2f;
+        for t[i] in ["Return to start", "Stop in place"]: Rectangle {
+            property <bool> active: Studio.general-stop-in-place == (i == 1);
+            x: i == 0 ? 2px : 87px; y: 1.5px; width: i == 0 ? 85px : parent.width - 87px - 2px; height: parent.height - 3px; border-radius: 7.1px;
+            background: self.active ? #2752f5 : transparent;
+            accessible-role: tab; accessible-label: t; accessible-checked: self.active;
+            Text { text: t; color: parent.active ? #ffffff : #a6a8ac; font-size: 10px; font-weight: parent.active ? 600 : 500; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { Studio.general-stop-mode(i == 1); } }
+        }
+    }
+    // AI apps (spec 023, src/mcp.rs): Copy setup copies the config an AI app needs to start
+    // `device-studio mcp`; the line under it says which app last connected.
+    setup-copy := TextInput { x: 0; y: 0; width: 0; height: 0; text: Studio.ai-apps-setup; read-only: true; color: transparent; }
+    Rectangle {
+        x: root.sw-x - 8.5px - 76px; y: 449.8px; width: 76px; height: 17.25px; border-radius: 8.6px;
+        background: copy-ta.has-hover ? #34353b : #292a2f;
+        accessible-role: button; accessible-label: "Copy setup for AI apps";
+        Text { text: Studio.ai-apps-copied ? "Copied" : "Copy setup"; color: #e5e5e8; font-size: 10px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        copy-ta := TouchArea { mouse-cursor: pointer; clicked => { setup-copy.select-all(); setup-copy.copy(); Studio.ai-apps-copy(); } }
+    }
+    Text {
+        x: 20.5px; y: 470.4px; width: root.width - 41px; height: 12px; text: Studio.ai-apps-status;
+        color: #8e9096; font-size: 9.35px; font-weight: 500; vertical-alignment: center; overflow: elide;
+    }
+    Icon { x: 20.5px + 1px; y: 494.7px; width: 12px; height: 12px; d: Icons.mic; ink: #e5e5e8; stroke-width: 1.2px; }
+    FieldLabel { x: 20.5px + 17px; y: 493.7px; text: "Voice"; }
+    // Voice (spec 024, src/assistant_voice.rs): the talk key is fixed (Control and Option, or
+    // Control and Alt); Input and Language open the settings dropdown (fields 6 and 7).
+    SearchHit { y: 511.3px; width: root.width - 24px; height: 24px; label: "Talk key"; }
+    SearchHit { y: 575.2px; width: root.width - 24px; height: 24px; label: "Voice input"; }
+    SearchHit { y: 600.9px; width: root.width - 24px; height: 24px; label: "Language"; }
+    RowLabel { x: 20.5px; y: 516.3px; text: "Talk key"; }
+    HorizontalLayout {
+        x: root.width - 20.5px - self.preferred-width; y: 514.8px; height: 17px; spacing: 0.75px;
+        accessible-role: text; accessible-label: "Talk key: " + Studio.voice-talk-key-parts[0] + " " + Studio.voice-talk-key-parts[1];
+        for k in Studio.voice-talk-key-parts: Rectangle {
+            width: max(21px, kt.preferred-width + 10px); border-radius: 6px; background: #292a2f;
+            kt := Text { text: k; color: #e5e5e8; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; }
+        }
+    }
+    RowLabel { x: 20.5px; y: 581.7px; text: "Input"; setting: "Voice input"; }
+    SmallSelect {
+        x: root.width - 20.5px - 117.5px; y: 580.2px; text: Studio.voice-input-text;
+        accessible-role: combobox; accessible-label: "Voice input";
+        TouchArea { mouse-cursor: pointer; clicked => { Studio.settings-dropdown(6); } }
+    }
+    RowLabel { x: 20.5px; y: 607.4px; text: "Language"; }
+    SmallSelect {
+        x: root.width - 20.5px - 117.5px; y: 605.9px; text: Studio.voice-language-text;
+        accessible-role: combobox; accessible-label: "Voice language";
+        TouchArea { mouse-cursor: pointer; clicked => { Studio.settings-dropdown(7); } }
+    }
+}
+
+// ---------------------------------------------------------------- Shortcuts page
+// Settings › Shortcuts (src/shortcuts.rs). Every action by section, its keys as badges and
+// the context it works in. Click the keys to record new ones ("Press keys", Escape cancels),
+// hover a row for × (unmapped), Reset to defaults drops every change. Preset starts from
+// another DAW's keys (src/shortcut_presets.rs).
+
+// One chord: a pill holding a round badge per key ("⌘", "L"), or a wider one for a name ("Space").
+component KeyChord inherits Rectangle {
+    in property <[string]> parts;
+    height: 17.85px;
+    width: row.preferred-width;
+    border-radius: 8.9px;
+    background: #28292c;
+    border-width: 0.75px;
+    border-color: @linear-gradient(180deg, #3a3b3f 0%, #2a2b2e 45%, #222326 100%);
+    row := HorizontalLayout {
+        padding-left: 2.5px; padding-right: 2.5px; padding-top: 2px; padding-bottom: 2px; spacing: 2px;
+        for p in root.parts: Rectangle {
+            // One glyph (⌘, L, ↑) is a round badge; a name (Space, Esc) a wider one.
+            width: p.character-count > 1 ? t.preferred-width + 11px : 16.5px;
+            height: 13.85px;
+            border-radius: 6.9px;
+            background: #2b2c30;
+            border-width: 0.5px;
+            border-color: #34353a;
+            t := Text { text: p; color: #e0e0e3; font-size: 9px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        }
+    }
+}
+
+// "Unmapped": a dashed outline (drawn as dashes, as Slint borders are solid).
+component Unmapped inherits Rectangle {
+    width: 66.6px; height: 18.7px;
+    property <length> dash: 2.4px;
+    property <length> step: 4.4px;
+    property <int> nx: floor((self.width - 2px) / self.step);
+    property <int> ny: floor((self.height - 2px) / self.step);
+    for i in root.nx: Rectangle { x: 1px + i * root.step; y: 0; width: root.dash; height: 0.75px; background: #3e3f43; }
+    for i in root.nx: Rectangle { x: 1px + i * root.step; y: root.height - 0.75px; width: root.dash; height: 0.75px; background: #3e3f43; }
+    for i in root.ny: Rectangle { x: 0; y: 1.5px + i * root.step; width: 0.75px; height: root.dash; background: #3e3f43; }
+    for i in root.ny: Rectangle { x: root.width - 0.75px; y: 1.5px + i * root.step; width: 0.75px; height: root.dash; background: #3e3f43; }
+    Text { text: "Unmapped"; color: #6e6f74; font-size: 9.5px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+component ShortcutsPage inherits Rectangle {
+    property <length> list-y: 106px;
+    property <length> key-x: 212px;     // the keys column (centred badges)
+    property <length> key-w: 201px;
+    property <length> ctx-x: 395.6px;   // the context column (centred text)
+    property <length> ctx-w: 160px;
+    FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "Shortcuts"; font-size: 17.25px; font-weight: 700; }
+    SearchHit { y: 70px; width: 186px; height: 29px; label: "Preset"; }
+    SearchHit { x: 428px; y: 70px; width: 104px; height: 29px; label: "Reset to defaults"; }
+    Text { x: 20.5px; y: 78px; height: 14px; text: "Preset"; color: #7e7f83; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+    Rectangle {
+        x: 57.5px; y: 74.75px; width: 134px; height: 20.4px; border-radius: 10.2px;
+        accessible-role: combobox; accessible-label: "Preset"; accessible-value: Studio.shortcut-preset;
+        accessible-action-default => { Studio.settings-dropdown(4); }
+        background: preset-ta.has-hover ? #303136 : #2a2b30;
+        preset-ta := TouchArea { clicked => { Studio.settings-dropdown(4); } }
+        Text { x: 10.5px; width: parent.width - 30px; text: Studio.shortcut-preset; color: #bdbec2; font-size: 10px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+        Path { x: parent.width - 17.5px; y: (parent.height - 3.6px) / 2; width: 6px; height: 3.6px; viewbox-width: 6; viewbox-height: 3.6; commands: "M0 0 L6 0 L3 3.6 Z"; fill: #8e8f94; }
+    }
+    Rectangle {
+        x: 210.5px; y: 74.75px; width: 201.5px; height: 20.4px; border-radius: 10.2px; background: #292a2f;
+        Icon { x: 9px; y: (parent.height - 12px) / 2; width: 12px; height: 12px; d: Icons.search; ink: #a5a6aa; }
+        if search.text == "": Text { x: 26px; text: "Search actions or keys"; color: #95969b; font-size: 9.5px; vertical-alignment: center; }
+        search := TextInput {
+            x: 26px; width: parent.width - 34px; height: parent.height;
+            text: Studio.shortcut-search;
+            color: Tokens.text-primary; font-size: 9.5px; vertical-alignment: center; single-line: true;
+            accessible-label: "Search actions or keys";
+            edited => { Studio.shortcut-search = self.text; Studio.shortcuts-search(self.text); }
+            changed has-focus => { Studio.search-focused = self.has-focus; }
+        }
+    }
+    Text {
+        x: 436.5px; y: 78px; height: 14px; text: "Reset to defaults";
+        color: Studio.shortcut-reset-enabled ? (reset-ta.has-hover ? #e5e5e8 : #bdbec2) : #424348;
+        font-size: 10px; font-weight: 500; vertical-alignment: center;
+        accessible-role: button; accessible-label: "Reset to defaults"; accessible-enabled: Studio.shortcut-reset-enabled;
+        reset-ta := TouchArea { enabled: Studio.shortcut-reset-enabled; clicked => { Studio.shortcuts-reset(); } }
+    }
+    Rectangle { x: 10.5px; y: root.list-y - 1px; width: root.width - 21px; height: 0.75px; background: #25262a; }
+    if Studio.shortcut-empty: Text {
+        x: 20.5px; y: root.list-y + 14px; height: 14px; text: "No shortcuts match your search";
+        color: Tokens.text-tertiary; font-size: 10px; vertical-alignment: center;
+    }
+    Flickable {
+        x: 0; y: root.list-y; width: root.width; height: root.height - root.list-y;
+        content-height: Studio.shortcut-list-h * 1px;
+        for r[i] in Studio.shortcut-rows: Rectangle {
+            x: 0; y: r.y * 1px; width: root.width; height: r.h * 1px;
+            if r.header: Rectangle {
+                x: 10.5px; y: 5.1px; width: parent.width - 21px; height: 23.8px; border-radius: 11.9px; background: #262729;
+                accessible-role: text; accessible-label: r.label;
+                Text { x: 10px; text: r.label; color: #808186; font-size: 10px; font-weight: 600; vertical-alignment: center; }
+            }
+            // Mouse & modifiers: a fixed gesture, not recordable.
+            if !r.header && r.gesture != "": Rectangle {
+                accessible-role: text; accessible-label: r.label + ": " + r.gesture;
+                Text { x: 20.5px; text: r.label; color: #dfdee3; font-size: 10px; font-weight: 600; letter-spacing: -0.15px; vertical-alignment: center; }
+                Rectangle {
+                    x: root.key-x + (root.key-w - self.width) / 2; y: (parent.height - self.height) / 2;
+                    width: g.preferred-width + 16px; height: 17.85px; border-radius: 8.9px;
+                    background: #28292c; border-width: 0.75px;
+                    border-color: @linear-gradient(180deg, #3a3b3f 0%, #2a2b2e 45%, #222326 100%);
+                    g := Text { text: r.gesture; color: #d4d4d8; font-size: 9px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            if !r.header && r.gesture == "": Rectangle {
+                row-ta := TouchArea {}
+                if r.recording: Rectangle { x: 10.5px; width: parent.width - 21px; border-radius: 6px; background: #222327; }
+                Text { x: 20.5px; text: r.label; color: #dfdee3; font-size: 10px; font-weight: 600; letter-spacing: -0.15px; vertical-alignment: center; }
+                // Keys: click to record new ones.
+                Rectangle {
+                    x: root.key-x; y: (parent.height - 22px) / 2; width: root.key-w; height: 22px; border-radius: 4px;
+                    background: key-ta.has-hover && !r.recording ? #26272b : transparent;
+                    accessible-role: button; accessible-label: r.label + " shortcut"; accessible-action-default => { Studio.shortcut-record(i); }
+                    key-ta := TouchArea { clicked => { Studio.shortcut-record(i); } }
+                    if r.recording: Rectangle {
+                        x: (parent.width - 113px) / 2; y: (parent.height - 18.7px) / 2; width: 113px; height: 18.7px; border-radius: 9.35px;
+                        border-width: 0.75px; border-color: #55565b;
+                        Text { x: 13.6px; text: "Press keys"; color: #6e6f74; font-size: 9.5px; font-weight: 500; vertical-alignment: center; }
+                        Text { x: 88.4px; text: "ESC"; color: #c0c1c5; font-size: 8.5px; font-weight: 600; vertical-alignment: center; }
+                    }
+                    if !r.recording && r.chords.length == 0: Unmapped { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                    if !r.recording && r.chords.length > 0: HorizontalLayout {
+                        alignment: center; spacing: 3.5px;
+                        for c[ci] in r.chords: HorizontalLayout {
+                            spacing: 3.5px;
+                            if ci > 0: Text { text: "or"; color: #6e6f74; font-size: 9px; font-weight: 500; vertical-alignment: center; }
+                            VerticalLayout { alignment: center; KeyChord { parts: c.parts; } }
+                        }
+                    }
+                }
+                Text {
+                    x: root.ctx-x; width: root.ctx-w; text: r.context; color: #828388; font-size: 10px; font-weight: 600; letter-spacing: -0.15px;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                // Hover: × leaves the action unmapped.
+                if (row-ta.has-hover || key-ta.has-hover || x-ta.has-hover) && r.chords.length > 0 && !r.recording: Rectangle {
+                    x: 539.4px; y: (parent.height - 22px) / 2; width: 77.3px; height: 22px; border-radius: 4px; background: #26272b;
+                }
+                Rectangle {
+                    x: 583.6px - 9px; y: (parent.height - 18px) / 2; width: 18px; height: 18px;
+                    visible: (row-ta.has-hover || key-ta.has-hover || x-ta.has-hover) && r.chords.length > 0 && !r.recording;
+                    accessible-role: button; accessible-label: "Remove " + r.label + " shortcut";
+                    accessible-action-default => { Studio.shortcut-clear(i); }
+                    Icon { x: 4.5px; y: 4.5px; width: 9px; height: 9px; d: Icons.close; ink: x-ta.has-hover ? #e5e5e8 : #a5a6aa; stroke-width: 1.3px; }
+                    x-ta := TouchArea { clicked => { Studio.shortcut-clear(i); } }
+                }
+            }
+        }
+    }
+}
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <bool> warn;
+    height: 16px;
+    width: t.preferred-width + 12px;
+    border-radius: 4px;
+    background: root.warn ? #4a3415 : #2f3034;
+    t := Text { text: root.text; color: root.warn ? #f5a524 : #c9c9cc; font-size: 9px; font-weight: 600; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// MIDI page: the default instrument for new instrument tracks (src/default_instrument.rs; a
+// plugin the last scan didn't find shows "Missing") and the MIDI inputs.
+// MIDI inputs (src/midi_in.rs): every input the system has, each with an activity light
+// that blinks when it sends something and a switch (app preference, on by default).
+component MidiPage inherits Rectangle {
+    property <length> list-y: 172px;
+    property <length> row-h: 24px;
+    // The list scrolls when there are more inputs than fit above the note below it.
+    property <length> list-h: min(max(1, Studio.midi-inputs.length) * root.row-h, max(root.row-h, root.height - root.list-y - 48px));
+    FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "MIDI"; font-size: 17.25px; font-weight: 700; }
+    SearchHit { y: 65px; width: root.width - 24px; height: 59px; label: "Default instrument"; }
+    SearchHit { y: 145px; width: root.width - 24px; height: 24px; label: "MIDI inputs"; }
+    RowLabel { x: 20.5px; y: 71.5px; text: "Default instrument"; heading: true; }
+    instrument := Dropdown { x: 20.5px; y: 90px; width: root.width - 20.5px - 20.5px; text: Studio.midi-instrument-text; field: 5; }
+    if Studio.midi-instrument-missing: Badge {
+        x: instrument.x + instrument.width - 32px - self.width; y: instrument.y + (instrument.height - self.height) / 2;
+        text: "Missing"; warn: true;
+    }
+    Rectangle { x: 20.5px; y: 136px; width: root.width - 41px; height: 0.75px; background: #2c2d30; }
+    RowLabel { x: 20.5px; y: 150px; heading: true; setting: "MIDI inputs"; text: "MIDI inputs" + (Studio.midi-inputs.length * root.row-h > root.list-h ? " (" + Studio.midi-inputs.length + ", scroll for more)" : ""); }
+    Flickable {
+        x: 20.5px; y: root.list-y; width: root.width - 41px; height: root.list-h;
+        content-height: Studio.midi-inputs.length * root.row-h;
+        interactive: self.content-height > self.height;
+        for r[i] in Studio.midi-inputs: Rectangle {
+            x: 0; y: i * root.row-h; width: parent.width; height: root.row-h;
+            // Activity light.
+            Rectangle {
+                x: 1px; y: (parent.height - self.height) / 2; width: 6px; height: 6px; border-radius: 3px;
+                background: r.lit ? #3ddc84 : #3a3b3f;
+                accessible-role: none;
+            }
+            Text {
+                x: 15px; width: parent.width - 15px - 30px; text: r.name; color: r.on ? #e5e5e8 : #8b8c90;
+                font-size: 10.25px; vertical-alignment: center; overflow: elide;
+            }
+            Switch { x: parent.width - self.width - 2px; y: (parent.height - self.height) / 2; on: r.on; label: r.name; toggled => { Studio.settings-midi-toggle(i); } }
+            if i > 0: Rectangle { x: 15px; y: 0; width: parent.width - 15px; height: 0.5px; background: #26272a; }
+        }
+    }
+    if Studio.midi-inputs.length == 0: Text {
+        x: 20.5px; y: root.list-y; width: root.width - 41px; height: root.row-h;
+        text: "No MIDI inputs found. Connect a keyboard and it shows up here."; color: Tokens.text-tertiary;
+        font-size: 10px; vertical-alignment: center; overflow: elide;
+    }
+    Text {
+        x: 20.5px; y: root.list-y + root.list-h + 10px; width: root.width - 41px;
+        text: "Inputs play the selected instrument track, or every armed (R) and monitoring (I) one."; color: Tokens.text-tertiary;
+        font-size: 9.5px; wrap: word-wrap;
+    }
+}
+
+component AudioPage inherits Rectangle {
+    // Enter or Escape in the Recording offset field hands the keyboard back to the main window.
+    callback focus-main();
+    // Content area origin = panel x 187 (content left margin 20.5 pt -> x 207.5 panel-relative).
+    FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "Audio"; font-size: 17.25px; font-weight: 700; }
+    SearchHit { y: 65px; width: root.width - 24px; height: 59px; label: "Output device"; }
+    SearchHit { y: 126px; width: root.width - 24px; height: 59px; label: "Input device"; }
+    SearchHit { y: 193px; width: root.width - 24px; height: 26px; label: "Mute audio input"; }
+    SearchHit { y: 226px; width: root.width - 24px; height: 59px; label: "Sample rate"; }
+    SearchHit { y: 286px; width: root.width - 24px; height: 59px; label: "Buffer size"; }
+    SearchHit { y: 347px; width: root.width - 24px; height: 26px; label: "Plugin delay compensation"; }
+    RowLabel { x: 20.5px; y: 78.5px - 7px; text: "Output device"; heading: true; }
+    Dropdown { x: 20.5px; y: 90px; width: root.width - 20.5px - 76.5px; text: Studio.set-output-text; field: 0; }
+    // Test: plays a 0.5 s, -24 dBFS tone through the engine (src/settings.rs).
+    Rectangle {
+        x: root.width - 69.5px; y: 92px; width: 49px; height: 26px; border-radius: 6px;
+        background: test-ta.has-hover ? #333438 : #28282b; border-width: 0.5px; border-color: #3d3e40;
+        accessible-role: button; accessible-label: "Test";
+        Text { text: "Test"; color: #ececee; font-size: 10.5px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        test-ta := TouchArea { clicked => { Studio.settings-test(); } }
+    }
+    RowLabel { x: 20.5px; y: 139.5px - 7px; text: "Input device"; heading: true; }
+    Dropdown { x: 20.5px; y: 151px; width: root.width - 20.5px - 20.5px; text: Studio.set-input-text; field: 1; }
+    RowLabel { x: 20.5px; y: 206px - 7px; text: "Mute audio input"; }
+    Rectangle {
+        x: root.width - 20.5px - 20.5px; y: 201px; width: 20.5px; height: 10px; border-radius: 5px;
+        background: Studio.set-input-muted ? Tokens.accent : #4a4b4f;
+        accessible-role: checkbox; accessible-label: "Mute audio input"; accessible-checked: Studio.set-input-muted;
+        Rectangle { x: Studio.set-input-muted ? parent.width - self.width - 1px : 1px; y: 1px; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; }
+        TouchArea { clicked => { Studio.settings-toggle-mute(); } }
+    }
+    RowLabel { x: 20.5px; y: 239.5px - 7px; text: "Sample rate"; heading: true; }
+    Dropdown { x: 20.5px; y: 251px; width: root.width - 20.5px - 20.5px; text: Studio.set-rate-text; field: 2; }
+    RowLabel { x: 20.5px; y: 299.5px - 7px; text: "Buffer size"; heading: true; }
+    Dropdown { x: 20.5px; y: 312px; width: root.width - 20.5px - 20.5px; text: Studio.set-buffer-text; field: 3; }
+    // Plugin delay compensation (engine ADR 0004): aligns tracks whose plugins add latency.
+    RowLabel { x: 20.5px; y: 360px - 7px; text: "Plugin delay compensation"; }
+    Rectangle {
+        x: root.width - 20.5px - 20.5px; y: 355px; width: 20.5px; height: 10px; border-radius: 5px;
+        background: Studio.set-pdc-on ? Tokens.accent : #4a4b4f;
+        accessible-role: checkbox; accessible-label: "Plugin delay compensation"; accessible-checked: Studio.set-pdc-on;
+        Rectangle { x: Studio.set-pdc-on ? parent.width - self.width - 1px : 1px; y: 1px; width: 8px; height: 8px; border-radius: 4px; background: #ffffff; }
+        TouchArea { clicked => { Studio.settings-toggle-pdc(); } }
+    }
+    Text { x: 20.5px; y: 377px - 7px; height: 14px; text: Studio.set-latency-text; color: Tokens.text-tertiary; font-size: 9.5px; vertical-alignment: center; }
+    // Recording offset (spec 020): the selected input device's correction, in ms. Positive
+    // places takes earlier. −/+ step 0.5 ms; typing gives 0.1 ms (src/settings.rs).
+    SearchHit { y: 392px; width: root.width - 24px; height: 44px; label: "Recording offset"; }
+    RowLabel { x: 20.5px; y: 404px - 7px; text: "Recording offset"; }
+    Rectangle {
+        x: root.width - 20.5px - self.width; y: 396px; width: 104px; height: 22px; border-radius: 6px;
+        background: #28282b; border-width: 0.5px; border-color: rec-offset-field.has-focus ? #4a4b50 : #3d3e40;
+        opacity: Studio.set-rec-offset-enabled ? 1 : 0.45;
+        for b[i] in [{ t: "−", d: -1, label: "Move takes later" }, { t: "+", d: 1, label: "Move takes earlier" }]: Rectangle {
+            x: i == 0 ? 0 : parent.width - self.width; width: 22px; height: parent.height;
+            background: b-ta.has-hover && Studio.set-rec-offset-enabled ? #333438 : transparent;
+            border-radius: 6px;
+            accessible-role: button; accessible-label: b.label;
+            accessible-action-default => { Studio.settings-rec-offset-nudge(b.d); }
+            Text { text: b.t; color: #ececee; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+            b-ta := TouchArea { enabled: Studio.set-rec-offset-enabled; clicked => { Studio.settings-rec-offset-nudge(b.d); } }
+        }
+        rec-offset-field := TextInput {
+            x: 22px; width: parent.width - 44px; height: parent.height;
+            text: Studio.set-rec-offset-text;
+            enabled: Studio.set-rec-offset-enabled;
+            color: #ececee; font-size: 10px; horizontal-alignment: center; vertical-alignment: center; single-line: true;
+            accessible-label: "Recording offset";
+            // Typing replaces the binding, so the shown value is put back after each commit.
+            accepted => { root.focus-main(); }
+            changed has-focus => {
+                Studio.search-focused = self.has-focus;
+                if !self.has-focus {
+                    Studio.settings-rec-offset-typed(self.text);
+                    self.text = Studio.set-rec-offset-text;
+                }
+            }
+        }
+        property <string> shown: Studio.set-rec-offset-text;
+        changed shown => { rec-offset-field.text = self.shown; }
+    }
+    Text { x: 20.5px; y: 424px - 7px; width: root.width - 41px; height: 14px; text: Studio.set-rec-offset-hint; color: Tokens.text-tertiary; font-size: 9.5px; vertical-alignment: center; overflow: elide; }
+    if Studio.settings-note != "": Text {
+        x: 20.5px; y: 444px; width: root.width - 41px; height: 14px;
+        text: Studio.settings-note; color: Tokens.text-tertiary; font-size: 9px; vertical-alignment: center; overflow: elide;
+    }
+}
+
+component PageButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 26px;
+    width: t.preferred-width + 28px;
+    border-radius: 6px;
+    background: ta.has-hover && root.enabled ? #333438 : #28282b;
+    border-width: 0.5px;
+    border-color: #3d3e40;
+    accessible-role: button;
+    accessible-label: root.text;
+    t := Text { text: root.text; color: root.enabled ? #ececee : #6a6b6e; font-size: 10px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+// Settings › Plugins: scan directories, plugin scanner buttons, then
+// (ours) the scan result: found plugins and failed / blocklisted ones with reasons.
+component PluginsPage inherits Rectangle {
+    FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "Plugins"; font-size: 17.25px; font-weight: 700; }
+    SearchHit { y: 66px; width: root.width - 24px; height: 24px; label: "Scan directories"; }
+    SearchHit { y: root.after-dirs + 61px; width: root.width - 24px; height: 24px; label: "Plugin scanner"; }
+    RowLabel { x: 20.5px; y: 71px; heading: true; setting: "Scan directories"; text: "Scan directories" + (Studio.scan-dirs.length > 8 ? " (" + Studio.scan-dirs.length + ", scroll for more)" : ""); }
+    // At most 8 rows tall (the page itself does not scroll); more folders
+    // (CLAP_PATH / DSTUDIO_PLUGIN_PATH) scroll inside the list.
+    property <int> dir-rows: min(Studio.scan-dirs.length, 8);
+    Flickable {
+        x: 20.5px; y: 91px; width: root.width - 41px; height: root.dir-rows * 30.5px;
+        content-height: Studio.scan-dirs.length * 30.5px;
+        interactive: Studio.scan-dirs.length > 8;
+        for d[i] in Studio.scan-dirs: Rectangle {
+            x: 0; y: i * 30.5px; width: parent.width; height: 25px; border-radius: 5px; background: #222326;
+            accessible-role: text; accessible-label: d.name + (d.warn ? " (missing)" : "");
+            // Custom folders (Add folder) end in a remove button; the standard ones stay.
+            property <bool> custom: d.badge == "Custom";
+            // A long path is elided so its badges stay in the row; the full path is the accessible label.
+            path := Text {
+                x: 9px; width: min(self.preferred-width, parent.width - 9px - 8px - b1.width - (d.warn ? 6px + 52px : 0) - (parent.custom ? 22px : 0) - 9px);
+                text: d.name; overflow: elide; color: d.warn ? #6f7074 : #d9d9dc; font-size: 10px; vertical-alignment: center;
+            }
+            if d.warn: Rectangle { x: 9px; y: parent.height / 2; width: path.width; height: 0.75px; background: #6f7074; }
+            b1 := Badge { x: 9px + path.width + 8px; y: 4.5px; text: d.badge; }
+            if d.warn: Badge { x: b1.x + b1.width + 6px; y: 4.5px; text: "Missing"; warn: true; }
+            if self.custom: Rectangle {
+                x: parent.width - 22px; y: 4.5px; width: 16px; height: 16px; border-radius: 3px;
+                background: rm-ta.has-hover ? #2e2f34 : transparent;
+                Icon { x: 3px; y: 3px; width: 10px; height: 10px; d: Icons.close; ink: rm-ta.has-hover ? #ffffffb3 : #6f7074; stroke-width: 1.4px; }
+                rm-ta := TouchArea { clicked => { Studio.plugins-remove-folder(d.detail); } }
+                accessible-role: button; accessible-label: "Remove " + d.name;
+                accessible-action-default => { Studio.plugins-remove-folder(d.detail); }
+            }
+        }
+    }
+    property <length> after-dirs: 91px + root.dir-rows * 30.5px;
+    // Add folder: a folder picker; the folder is kept in the preferences and scanned with the others.
+    PageButton { x: 20.5px; y: root.after-dirs + 8px; text: "Add folder"; clicked => { Studio.plugins-add-folder(); } }
+    Rectangle { x: 20.5px; y: root.after-dirs + 50px; width: root.width - 41px; height: 0.5px; background: #313134; }
+    RowLabel { x: 20.5px; y: root.after-dirs + 66px; text: "Plugin scanner"; heading: true; }
+    for c[i] in [{ t: "Check for new plugins", rescan: false }, { t: "Rescan all plugins", rescan: true }]: Rectangle {
+        x: 20.5px + i * ((root.width - 41px) / 2 + 4.5px); y: root.after-dirs + 86px;
+        width: (root.width - 41px) / 2 - 4.5px; height: 68px; border-radius: 6px;
+        background: #1f2023; border-width: 0.5px; border-color: #313134;
+        Text { x: 10.5px; y: 9px; height: 14px; text: c.t; color: #ececee; font-size: 10px; font-weight: 600; vertical-alignment: center; }
+        PageButton { x: 10.5px; y: 31px; text: c.t; enabled: !Studio.plugins-scanning; clicked => { Studio.plugins-rescan(c.rescan); } }
+    }
+    property <length> list-y: root.after-dirs + 166px;
+    Text {
+        x: 20.5px; y: root.list-y; width: root.width - 41px; height: 14px;
+        text: Studio.plugins-status; color: Tokens.text-secondary; font-size: 9.5px; vertical-alignment: center; overflow: elide;
+    }
+    Rectangle {
+        x: 20.5px; y: root.list-y + 22px; width: root.width - 41px; height: root.height - self.y - 24px;
+        clip: true;
+        Flickable {
+            content-height: 22px + Studio.plugin-rows.length * 21px + 30px + 22px + Studio.plugin-failed.length * 21px + 10px;
+            Text { x: 0; y: 0; height: 18px; text: "Found plugins (" + Studio.plugin-rows.length + ")"; color: #ececee; font-size: 10px; font-weight: 600; vertical-alignment: center; }
+            for r[i] in Studio.plugin-rows: Rectangle {
+                x: 0; y: 22px + i * 21px; width: parent.width; height: 20px;
+                accessible-role: list-item; accessible-label: r.name;
+                Rectangle { background: Math.mod(i, 2) == 0 ? #1f2023 : transparent; border-radius: 3px; }
+                Text { x: 8px; width: parent.width * 0.38; text: r.name; color: #d9d9dc; font-size: 9.5px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+                Text { x: parent.width * 0.4; width: parent.width * 0.48; text: r.detail; color: Tokens.text-secondary; font-size: 9px; vertical-alignment: center; overflow: elide; }
+                Badge { x: parent.width - self.width - 6px; y: 2px; text: r.badge; }
+            }
+            property <length> failed-y: 22px + Studio.plugin-rows.length * 21px + 18px;
+            Text { x: 0; y: parent.failed-y; height: 18px; text: "Failed or blocklisted (" + Studio.plugin-failed.length + ")"; color: #ececee; font-size: 10px; font-weight: 600; vertical-alignment: center; }
+            for r[i] in Studio.plugin-failed: Rectangle {
+                x: 0; y: parent.failed-y + 22px + i * 21px; width: parent.width; height: 20px;
+                accessible-role: list-item; accessible-label: r.name + ": " + r.detail;
+                Text { x: 8px; width: parent.width * 0.38; text: r.name; color: #d9d9dc; font-size: 9.5px; vertical-alignment: center; overflow: elide; }
+                Text { x: parent.width * 0.4; width: parent.width * 0.58; text: r.detail; color: #f5a524; font-size: 9px; vertical-alignment: center; overflow: elide; }
+            }
+        }
+    }
+}
+
+// Settings › Downloads (roadmap G15): optional content to download. One row for now, the speech
+// recognition model for voice input (spec 024, src/assistant_voice.rs): its name and what it is
+// for, a status line (size, progress or the last error), a progress bar while it downloads, and
+// Download / Cancel / Remove.
+component DownloadsPage inherits Rectangle {
+    FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "Downloads"; font-size: 17.25px; font-weight: 700; }
+    SearchHit { y: 66px; width: root.width - 24px; height: 50px; label: "Speech recognition"; }
+    Icon { x: 20.5px + 1px; y: 72px; width: 12px; height: 12px; d: Icons.mic; ink: #e5e5e8; stroke-width: 1.2px; }
+    Text {
+        x: 20.5px + 17px; y: 71px; width: root.width - 41px - 17px - 90px; height: 14px;
+        text: "Speech recognition"; color: #e5e5e8; font-size: 10.25px; font-weight: 600; letter-spacing: 0.15px; vertical-alignment: center;
+    }
+    Text {
+        x: 20.5px + 17px; y: 87px; width: root.width - 41px - 17px - 90px; height: 13px;
+        text: "For talking to the assistant. It works on this computer, so nothing you say is sent anywhere.";
+        color: Tokens.text-tertiary; font-size: 9.5px; vertical-alignment: center; overflow: elide;
+    }
+    Text {
+        x: 20.5px + 17px; y: 102px; width: root.width - 41px - 17px - 90px; height: 13px;
+        text: Studio.dl-speech-line; color: #a6a8ac; font-size: 9.35px; font-weight: 500; vertical-alignment: center; overflow: elide;
+    }
+    if Studio.dl-speech-state == 1: Rectangle {
+        x: 20.5px + 17px; y: 119px; width: root.width - 41px - 17px - 90px; height: 3px; border-radius: 1.5px; background: #292a2f;
+        Rectangle { x: 0; width: parent.width * Studio.dl-speech-progress; height: parent.height; border-radius: 1.5px; background: #2752f5; }
+    }
+    Rectangle {
+        x: root.width - 20.5px - 76px; y: 72px; width: 76px; height: 17.25px; border-radius: 8.6px;
+        background: Studio.dl-speech-state == 0 ? (dl-ta.has-hover ? #4167f6 : #2752f5) : (dl-ta.has-hover ? #34353b : #292a2f);
+        accessible-role: button; accessible-label: Studio.dl-speech-button + " speech recognition";
+        Text { text: Studio.dl-speech-button; color: #ffffff; font-size: 10px; font-weight: 500; horizontal-alignment: center; vertical-alignment: center; }
+        dl-ta := TouchArea { mouse-cursor: pointer; clicked => { Studio.dl-speech-action(); } }
+    }
+    Rectangle { x: 20.5px; y: 133px; width: root.width - 41px; height: 0.75px; background: #2c2d30; }
+    Text {
+        x: 20.5px; y: 142px; width: root.width - 41px; height: 14px;
+        text: "More optional content, such as a sound library for the sampler, will be listed here.";
+        color: Tokens.text-tertiary; font-size: 9.5px; vertical-alignment: center; overflow: elide;
+    }
+}
+
+// Settings › Privacy (spec 018, roadmap G14). Send crash reports works (src/crash.rs, saved in
+// the preferences); Usage tracking stays off and disabled, because Device collects nothing.
+component PrivacyPage inherits Rectangle {
+    property <length> sw-x: root.width - 20.5px - 22.5px;
+    FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "Privacy"; font-size: 17.25px; font-weight: 700; }
+    SearchHit { y: 66px; width: root.width - 24px; height: 24px; label: "Send crash reports"; }
+    RowLabel { x: 20.5px; y: 71px; text: "Send crash reports"; }
+    Switch {
+        x: root.sw-x; y: 73px; on: Studio.privacy-crash-reports; label: "Send crash reports";
+        toggled => { Studio.privacy-toggle-crash-reports(); }
+    }
+    Rectangle { x: 20.5px; y: 100px; width: root.width - 41px; height: 0.75px; background: #2c2d30; }
+    SearchHit { y: 110px; width: root.width - 24px; height: 42px; label: "Usage tracking"; }
+    RowLabel { x: 20.5px; y: 115px; text: "Usage tracking"; }
+    Switch { x: root.sw-x; y: 117px; on: false; enabled: false; label: "Usage tracking"; }
+    Text {
+        x: 20.5px; y: 132px; width: root.width - 41px - 40px; height: 14px;
+        text: "Device doesn't collect any usage data, so there is nothing to turn on."; color: Tokens.text-tertiary;
+        font-size: 9.5px; vertical-alignment: center; overflow: elide;
+    }
+}
+
+export component SettingsPanel inherits Rectangle {
+    callback focus-main();
+    border-radius: 10px;
+    background: Tokens.bg-panel;
+    border-width: 0.5px;
+    border-color: #36373a;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: #000000a0;
+    drop-shadow-offset-y: 6px;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: "Settings";
+    TouchArea { }   // swallow clicks so they don't reach the main window
+    // ---- sidebar ----
+    Rectangle { x: 0; y: 0; width: 186.5px; height: root.height; background: #1f2023; }
+    Rectangle { x: 186.5px; y: 0; width: 0.5px; height: root.height; background: #313134; }
+    // Traffic lights: red = close (real); minimise/zoom drawn inactive (a panel, not an OS window).
+    Rectangle {
+        x: 19px - 7px; y: 20px - 7px; width: 14px; height: 14px; border-radius: 7px; background: #e15f51;
+        accessible-role: button; accessible-label: "Close settings";
+        TouchArea { clicked => { Studio.close-settings(); } }
+    }
+    Rectangle { x: 42px - 7px; y: 20px - 7px; width: 14px; height: 14px; border-radius: 7px; background: #f3be41; }
+    Rectangle { x: 64.5px - 7px; y: 20px - 7px; width: 14px; height: 14px; border-radius: 7px; background: #55b736; }
+    Text { x: 16.5px; y: 33px; height: 24px; text: "Settings"; color: #ececee; font-size: 17.25px; font-weight: 700; vertical-alignment: center; }
+    // Search settings (src/settings_search.rs): filters the sidebar to pages with matching rows,
+    // which the open page highlights. Escape clears it (src/main.rs); ⌘F focuses it.
+    Rectangle {
+        x: 10px; y: 64.5px; width: 166.5px; height: 20.5px; border-radius: 10.25px; background: Tokens.bg-control;
+        border-width: 0.5px; border-color: settings-search.has-focus ? #4a4b50 : #35363a;
+        Icon { x: 9px; y: 4px; width: 12.5px; height: 12.5px; d: Icons.search; ink: #b0b0b3; }
+        if settings-search.text == "": Text { x: 26px; text: "Search settings"; color: #a5a5a8; font-size: 9px; vertical-alignment: center; }
+        settings-search := TextInput {
+            x: 26px; width: parent.width - 34px; height: parent.height;
+            text: Studio.settings-search;
+            color: Tokens.text-primary; font-size: 9px; vertical-alignment: center; single-line: true;
+            accessible-label: "Search settings";
+            edited => { Studio.settings-search = self.text; Studio.settings-search-edited(self.text); }
+            changed has-focus => { Studio.search-focused = self.has-focus; }
+        }
+    }
+    changed settings-search-focus-request => { settings-search.focus(); }
+    property <int> settings-search-focus-request: Studio.settings-search-focus;
+    if Studio.settings-search-none: Text {
+        x: 17px; y: 98px; width: 160px; text: "No settings match your search"; color: Tokens.text-tertiary;
+        font-size: 9.5px; wrap: word-wrap;
+    }
+    for name[i] in Studio.settings-pages: Rectangle {
+        // The row's place in the sidebar, filtered by Search settings (-1 = hidden).
+        property <int> slot: Studio.settings-page-slots.length > i ? Studio.settings-page-slots[i] : i;
+        visible: self.slot >= 0;
+        x: 10px; y: 94.75px + max(0, self.slot) * 27.25px; width: 166.5px; height: 25.5px; border-radius: 6px;
+        background: Studio.settings-page == i ? #363739 : (row-ta.has-hover ? #27282b : transparent);
+        accessible-role: tab; accessible-label: name; accessible-checked: Studio.settings-page == i;
+        Icon {
+            x: 7px; y: (parent.height - 13px) / 2; width: 13px; height: 13px; ink: Studio.settings-page == i ? #e5e5e8 : #bdbec0; stroke-width: 1.15px;
+            d: i == 0 ? Icons.gear : i == 1 ? Icons.speaker : i == 2 ? Icons.midi-port : i == 3 ? Icons.plugin : i == 4 ? Icons.keyboard
+                : i == 5 ? Icons.download : Icons.shield;
+        }
+        Text { x: 29px; text: name; color: Studio.settings-page == i ? #e5e5e8 : #bdbec0; font-size: 10px; font-weight: 500; vertical-alignment: center; }
+        row-ta := TouchArea { clicked => { Studio.settings-page-select(i); } }
+    }
+    // ---- content ----
+    if Studio.settings-page == 1: AudioPage { x: 187px; y: 0; width: root.width - 187px; height: root.height; focus-main => { root.focus-main(); } }
+    if Studio.settings-page == 3: PluginsPage { x: 187px; y: 0; width: root.width - 187px; height: root.height; }
+    if Studio.settings-page == 0: GeneralPage { x: 187px; y: 0; width: root.width - 187px; height: root.height; }
+    if Studio.settings-page == 2: MidiPage { x: 187px; y: 0; width: root.width - 187px; height: root.height; }
+    if Studio.settings-page == 4: ShortcutsPage { x: 187px; y: 0; width: root.width - 187px; height: root.height; }
+    if Studio.settings-page == 6: PrivacyPage { x: 187px; y: 0; width: root.width - 187px; height: root.height; }
+    if Studio.settings-page == 5: DownloadsPage { x: 187px; y: 0; width: root.width - 187px; height: root.height; }
+    // Dropdown list (click outside closes).
+    if Studio.settings-menu-open: Rectangle {
+        TouchArea { clicked => { Studio.settings-menu-dismiss(); } }
+        property <length> field-y: Studio.settings-menu-field == 0 ? 90px : Studio.settings-menu-field == 1 ? 151px : Studio.settings-menu-field == 2 ? 251px : Studio.settings-menu-field == 3 ? 312px : Studio.settings-menu-field == 5 ? 90px
+            : Studio.settings-menu-field == 6 ? 580.2px : Studio.settings-menu-field == 7 ? 605.9px : 74.75px;
+        property <bool> preset: Studio.settings-menu-field == 4;
+        // Voice › Input and Language: a narrow list under the small field, right-aligned.
+        property <bool> small: Studio.settings-menu-field == 6 || Studio.settings-menu-field == 7;
+        ChoiceList {
+            x: parent.small ? root.width - 20.5px - 150px : parent.preset ? 187px + 57.5px : 187px + 20.5px;
+            y: parent.small ? (parent.field-y + 20px + self.height > root.height - 5px ? parent.field-y - 3px - self.height : parent.field-y + 20px)
+                : min(parent.field-y + (parent.preset ? 23.4px : 31px), root.height - 5px - self.height);
+            width: parent.small ? 150px : parent.preset ? 134px : Studio.settings-menu-field == 0 ? root.width - 187px - 20.5px - 76.5px : root.width - 187px - 41px;
+            height: Studio.settings-menu-h;
+            items: Studio.settings-menu-items;
+            content-height: Studio.settings-menu-content-h;
+            font-size: 10.5px; text-x: 11px;
+            picked(i) => { Studio.settings-menu-pick(i); }
+        }
+    }
+    // A setting's help (RowLabel's (i), roadmap G12): under the (i), left-aligned with it, in
+    // the step sequencer's tooltip style; long sentences wrap.
+    changed open-page => { Studio.settings-tip = ""; }
+    property <int> open-page: Studio.settings-page;
+    init => { Studio.settings-tip = ""; }
+    if Studio.settings-tip != "": Rectangle {
+        property <length> max-w: 380px;
+        width: min(tip.preferred-width, self.max-w - 11.9px) + 11.9px;
+        height: max(18.7px, tip-wrapped.preferred-height + 8px);
+        x: min(max(5px, Studio.settings-tip-x - root.absolute-position.x - 3px), root.width - self.width - 5px);
+        y: Studio.settings-tip-y - root.absolute-position.y + 5px;
+        border-radius: 5.1px;
+        background: #212227; border-width: 0.5px; border-color: #ffffff33;
+        drop-shadow-blur: 20px; drop-shadow-offset-y: 7px; drop-shadow-color: #00000066;
+        accessible-role: none;
+        tip := Text { visible: false; text: Studio.settings-tip; font-size: 9.35px; }
+        tip-wrapped := Text {
+            x: 5.95px; width: parent.width - 11.9px; text: Studio.settings-tip; color: #ffffff; font-size: 9.35px;
+            vertical-alignment: center; wrap: word-wrap;
+        }
+    }
+}

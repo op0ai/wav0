@@ -1,0 +1,452 @@
+// Reusable widgets for the Device shell.
+// All icons are simple vector drawings (16x16 viewbox).
+import { Tokens } from "tokens.slint";
+
+// Rounded panel with a 0.5 pt top highlight.
+export component Panel inherits Rectangle {
+    background: Tokens.bg-panel;
+    border-radius: Tokens.panel-radius;
+    border-width: 0.5px;
+    border-color: @linear-gradient(180deg, Tokens.panel-edge-top 0%, Tokens.panel-edge-bottom 100%);
+    clip: true;
+}
+
+// ---- Depth: the soft raised / inset look of the controls -------------------------------------
+// Raised: 1 px light top lip that thins out down the sides, soft
+// shadow just below. Inset: 1 px dark top lip, a short inner shadow, 1 px light bottom lip.
+//
+// Both are built from stacked solid rounded rectangles offset by a lip, not from gradient
+// brushes: in FemtoVG every gradient fill or stroke costs far more than a solid one
+// (measured +0.75 ms/frame for ~20 controls, against ~0 for the stacked version).
+
+// Raised control surface (pills, dropdowns, value boxes, buttons).
+export component Raised inherits Rectangle {
+    in property <brush> fill: Tokens.bg-control;
+    in property <color> rim: Tokens.raised-rim;
+    /// Even outline (value boxes) instead of a top-only highlight.
+    in property <bool> outline: false;
+    /// Soft shadow underneath.
+    in property <bool> lifted: true;
+    property <length> r: min(self.border-radius, self.height / 2);
+    background: root.rim;
+    drop-shadow-offset-y: root.lifted ? 1.2px : 0px;
+    drop-shadow-blur: root.lifted ? 3px : 0px;
+    drop-shadow-color: root.lifted ? Tokens.raised-shadow : transparent;
+    // face: shifted down by the lip (top-only highlight), or inset on all sides (outline)
+    Rectangle {
+        x: root.outline ? Tokens.hairline : 0px;
+        y: Tokens.hairline;
+        width: root.outline ? root.width - 2 * Tokens.hairline : root.width;
+        height: root.height - (root.outline ? 2 : 1) * Tokens.hairline;
+        border-radius: max(0px, root.r - (root.outline ? Tokens.hairline : 0px));
+        background: root.fill;
+    }
+}
+
+// Search / text field: flat fill with an even hairline outline.
+export component Field inherits Rectangle {
+    background: Tokens.bg-control;
+    border-width: Tokens.hairline;
+    border-color: Tokens.field-rim;
+}
+
+// Inset well (slider grooves, the transport bar, the fader slot).
+export component Inset inherits Rectangle {
+    in property <color> fill: Tokens.bg-slider-track;
+    /// Lip thickness: 1 device px on small grooves, 2 on the transport bar.
+    in property <length> lip: Tokens.hairline;
+    /// Depth of the inner shadow below the top lip.
+    in property <length> shade: 1.2px;
+    in property <color> top: Tokens.inset-top;
+    in property <color> bottom: Tokens.inset-bottom;
+    property <length> r: min(self.border-radius, self.height / 2);
+    // light bottom lip shows below the dark layer
+    background: root.bottom;
+    Rectangle { y: 0; width: root.width; height: root.height - root.lip; border-radius: root.r; background: root.top; }
+    // inner shadow in two steps, then the face
+    Rectangle { y: root.lip; width: root.width; height: root.height - 2 * root.lip; border-radius: root.r; background: Tokens.inset-shade; }
+    Rectangle { y: root.lip + root.shade / 2; width: root.width; height: root.height - 2 * root.lip - root.shade / 2; border-radius: root.r; background: Tokens.inset-shade.mix(root.fill, 0.5); }
+    Rectangle { y: root.lip + root.shade; width: root.width; height: root.height - 2 * root.lip - root.shade; border-radius: root.r; background: root.fill; }
+}
+
+// Stroked line icon. `d` is an SVG path in a 16x16 box.
+export component Icon inherits Rectangle {
+    in property <string> d;
+    in property <color> ink: Tokens.icon;
+    in property <bool> filled: false;
+    in property <length> stroke-width: 1.3px;
+    width: 16px;
+    height: 16px;
+    Path {
+        width: root.width;
+        height: root.height;
+        commands: root.d;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.filled ? transparent : root.ink;
+        fill: root.filled ? root.ink : transparent;
+        stroke-width: root.stroke-width;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}
+
+// Icon path library.
+export global Icons {
+    out property <string> logo: "M1.5 9.5 C 3.5 2, 6 2, 8 8 S 12.5 14, 14.5 6.5";
+    out property <string> library: "M3 3.5v9 M6 3.5v9 M9 3.5v9 M11.2 3.8l2.6 8.6";
+    out property <string> rewind: "M3 3h2.2v10H3z M13.5 3v10L6 8z";
+    out property <string> play: "M4.5 2.5v11l9-5.5z";
+    out property <string> pause: "M4 3h3v10H4z M9 3h3v10H9z";
+    out property <string> record: "M8 3a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M8 6.1a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 1 0 0-3.8z";
+    out property <string> loop: "M3 8V6.5A2 2 0 0 1 5 4.5h7.5 M10.5 2.5l2 2-2 2 M13 8v1.5a2 2 0 0 1-2 2H3.5 M5.5 13.5l-2-2 2-2";
+    out property <string> automation: "M2 9h2.5l1.5-5 2 9 1.5-6 1 2H14";
+    out property <string> metronome: "M3.5 14h9L10.3 2.5H5.7z M7.41 10.63L12.21 3.03L13.39 3.77L8.59 11.37z";
+    out property <string> sparkle: "M8 1.5v4 M8 10.5v4 M1.5 8h4 M10.5 8h4 M3.4 3.4l2.2 2.2 M10.4 10.4l2.2 2.2 M12.6 3.4l-2.2 2.2 M5.6 10.4l-2.2 2.2";
+    out property <string> mixer: "M4 2.5v11 M8 2.5v11 M12 2.5v11 M2.5 10.5h3 M6.5 5.5h3 M10.5 8.5h3";
+    out property <string> panel-bottom: "M2 3.5h12v9H2z M2 9h12";
+    out property <string> piano: "M2 3h12v10H2z M5.5 3v10 M8 3v10 M10.5 3v10";
+    // Settings cog: an eight-tooth gear outline around a round hub hole.
+    out property <string> gear: "M6.78 3.46L7.05 1.67H8.95L9.22 3.46L10.35 3.93L11.81 2.86L13.14 4.19L12.07 5.65L12.54 6.78L14.33 7.05V8.95L12.54 9.22L12.07 10.35L13.14 11.81L11.81 13.14L10.35 12.07L9.22 12.54L8.95 14.33H7.05L6.78 12.54L5.65 12.07L4.19 13.14L2.86 11.81L3.93 10.35L3.46 9.22L1.67 8.95V7.05L3.46 6.78L3.93 5.65L2.86 4.19L4.19 2.86L5.65 3.93z M8 5.9a2.1 2.1 0 1 1 0 4.2a2.1 2.1 0 1 1 0-4.2z";
+    out property <string> chevron-right: "M6 4l4 4-4 4";
+    out property <string> chevron-left: "M10 4l-4 4 4 4";
+    out property <string> chevron-down: "M4 6l4 4 4-4";
+    out property <string> folder: "M2 4h4.2l1.4 1.5H14v7H2z";
+    out property <string> track-audio: "M2 7v2 M3.75 5.5v5 M5.5 3.5v9 M7.25 6v4 M9 2.5v11 M10.75 5v6 M12.5 3.5v9 M14.25 6.5v3";
+    out property <string> track-instrument: "M2 2.5H4.6V9H5.45V13.5H2z M7.2 2.5H8.8V9H9.75V13.5H6.25V9H7.2z M11.4 2.5H14V13.5H10.55V9H11.4z";
+    out property <string> keys: "M2.5 2.5h11v11h-11z M5.5 2.5v6.5 M8 2.5v11 M10.5 2.5v6.5";
+    out property <string> wave: "M2 7v2 M4 5v6 M6 3v10 M8 6v4 M10 4v8 M12 6v4 M14 7v2";
+    out property <string> returns: "M2.5 5.5h10.5 M10.5 3l2.5 2.5-2.5 2.5 M13.5 10.5H3 M5.5 8L3 10.5 5.5 13";
+    out property <string> master: "M10.5 4A5 5 0 1 0 10.5 12 M7 8h7.5 M12.5 6l2 2-2 2";
+    out property <string> plus: "M8 3v10 M3 8h10";
+    out property <string> search: "M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z M10.3 10.3L13.5 13.5";
+    out property <string> link: "M7 5H5a3 3 0 0 0 0 6h2 M9 5h2a3 3 0 0 1 0 6H9 M5.5 8h5";
+    out property <string> square: "M3 4h10v8H3z";
+    // Dashed marquee (Smart Fill): a 10×8 rounded box drawn as dashes.
+    out property <string> marquee: "M3 6V5a1 1 0 0 1 1-1h1 M7 4h2 M11 4h1a1 1 0 0 1 1 1v1 M13 8v0 M13 10v1a1 1 0 0 1-1 1h-1 M9 12H7 M5 12H4a1 1 0 0 1-1-1v-1 M3 8v0";
+    out property <string> power: "M8 2.5v5 M4.4 4.6a5 5 0 1 0 7.2 0";
+    out property <string> pencil: "M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z";
+    out property <string> cursor: "M4 2.5l8 5-3.5 1 2 4-1.5.7-2-4L4 12z";
+    // Scissors (edit tool): two finger rings and the crossed blades.
+    out property <string> scissors: "M4.6 10.2a1.9 1.9 0 1 1 0 3.8a1.9 1.9 0 1 1 0-3.8z M11.4 10.2a1.9 1.9 0 1 1 0 3.8a1.9 1.9 0 1 1 0-3.8z M5.9 10.7L11 2.5 M10.1 10.7L5 2.5";
+    out property <string> v-resize: "M8 2v12 M5.5 4.5L8 2l2.5 2.5 M5.5 11.5L8 14l2.5-2.5 M4 8h8";
+    out property <string> h-resize: "M2 8h12 M4.5 5.5L2 8l2.5 2.5 M11.5 5.5L14 8l-2.5 2.5 M8 4v8";
+    out property <string> skip-back: "M4 3v10 M13 3v10L6 8z";
+    out property <string> skip-fwd: "M12 3v10 M3 3v10l7-5z";
+    out property <string> download: "M3 3.5h10v9H3z M8 5.5v4 M6.2 8l1.8 1.8L9.8 8";
+    out property <string> upload: "M3 3.5h10v9H3z M8 9.5v-4 M6.2 7l1.8-1.8L9.8 7";
+    // Assistant mark: four-point star (filled), plus a small companion star.
+    out property <string> assistant: "M7 1.5C7.5 5.2 8.8 6.5 12.5 7C8.8 7.5 7.5 8.8 7 12.5C6.5 8.8 5.2 7.5 1.5 7C5.2 6.5 6.5 5.2 7 1.5z M12.5 10.5C12.7 12 13 12.3 14.5 12.5C13 12.7 12.7 13 12.5 14.5C12.3 13 12 12.7 10.5 12.5C12 12.3 12.3 12 12.5 10.5z";
+    out property <string> plus-circle: "M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z M8 5.5v5 M5.5 8h5";
+    out property <string> panel-right: "M2 3.5h12v9H2z M9.5 3.5v9";
+    out property <string> close: "M4 4l8 8 M12 4l-8 8";
+    out property <string> minus: "M4 8h8";
+    out property <string> arrow-out: "M6.5 4H12v5.5 M12 4l-7.5 7.5";
+    out property <string> chevrons-left: "M8 4l-4 4 4 4 M12.5 4l-4 4 4 4";
+    out property <string> chevrons-right: "M3.5 4l4 4-4 4 M8 4l4 4-4 4";
+    out property <string> chevron-up: "M4 10l4-4 4 4";
+    out property <string> mic: "M8 2.5a2 2 0 0 1 2 2v3.5a2 2 0 0 1-4 0V4.5a2 2 0 0 1 2-2z M4.5 7.5a3.5 3.5 0 0 0 7 0 M8 11v2.5";
+    out property <string> arrow-up: "M8 13V3.5 M4 7.5l4-4 4 4";
+    // Settings sidebar.
+    out property <string> speaker: "M2.5 6h2.5l3.5-3v10l-3.5-3H2.5z M10.5 5.5a3.5 3.5 0 0 1 0 5 M12.3 3.8a6 6 0 0 1 0 8.4";
+    out property <string> midi-port: "M8 2a6 6 0 1 1 0 12a6 6 0 1 1 0-12z M5 8.2h.1 M11 8.2h.1 M6 5.8h.1 M10 5.8h.1 M8 5h.1 M7 11h2";
+    out property <string> plugin: "M2 4.5h12v7H2z M5 8h.1 M8 8h.1 M11 8h.1";
+    out property <string> keyboard: "M1.5 4h13v8h-13z M4 6.5h.1 M6.5 6.5h.1 M9 6.5h.1 M11.5 6.5h.1 M5 9.5h6";
+    out property <string> person: "M8 2.5a2.7 2.7 0 1 1 0 5.4a2.7 2.7 0 1 1 0-5.4z M2.8 13.5c.6-2.6 2.7-4 5.2-4s4.6 1.4 5.2 4";
+    out property <string> gauge: "M2.5 11.5a5.5 5.5 0 1 1 11 0 M8 11l2.8-3";
+    out property <string> shield: "M8 1.8l5 1.9v4c0 3.2-2.1 5.5-5 6.5c-2.9-1-5-3.3-5-6.5v-4z";
+    out property <string> check: "M3.5 8.5l3 3 6-7";
+    // Device chain: plugin window, audio effect (knob), drag grip.
+    out property <string> window: "M2 3h12v10H2z M2 5.8h12";
+    out property <string> effect: "M8 3a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M8 8l2.6-2.6";
+    out property <string> grip: "M6 4h.1 M10 4h.1 M6 8h.1 M10 8h.1 M6 12h.1 M10 12h.1";
+    // Presets: two slider rods with their caps, filled.
+    out property <string> presets: "M4.5 2h1.5v3.2a2.3 2.3 0 0 1 0 4.4V14H4.5V9.6a2.3 2.3 0 0 1 0-4.4z M10 2h1.5v4.4a2.3 2.3 0 0 1 0 4.4V14H10v-3.2a2.3 2.3 0 0 1 0-4.4z";
+    out property <string> teach: "M1.5 6.5L8 3.5l6.5 3L8 9.5z M4.5 8v3c1 1 2.2 1.5 3.5 1.5s2.5-.5 3.5-1.5V8 M14.5 6.5v4";
+}
+
+// Fully rounded pill button (Returns, Master, Smart Fill, Report a bug).
+export component Pill inherits Raised {
+    in property <string> text;
+    in property <string> icon: "";
+    in property <int> weight: 600;
+    in property <bool> active: false;
+    in property <length> font-size: 9px;
+    in property <length> letter-spacing: 0;
+    in property <color> text-color: active ? Tokens.on-accent : #c9c9cc;
+    callback clicked;
+    border-radius: self.height / 2;
+    fill: active ? Tokens.accent : Tokens.bg-control;
+    rim: active ? Tokens.raised-rim-accent : Tokens.raised-rim;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 5px;
+        if root.icon != "": Rectangle {
+            width: 12px;
+            Icon { d: root.icon; width: 12px; height: 12px; ink: root.text-color; }
+        }
+        Text { text: root.text; color: root.text-color; font-size: root.font-size; font-weight: root.weight; letter-spacing: root.letter-spacing; vertical-alignment: center; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// Square icon toggle/button.
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <color> ink: Tokens.icon;
+    in property <length> icon-size: 16px;
+    in property <bool> filled: false;
+    in property <string> tooltip;
+    /// Toggle state: drawn in the accent colour when on.
+    in property <bool> active: false;
+    callback clicked;
+    /// Right press, at window (x, y).
+    callback right-pressed(length, length);
+    accessible-role: button;
+    accessible-label: tooltip;
+    accessible-checked: active;
+    Icon { d: root.icon; width: root.icon-size; height: root.icon-size; ink: root.active ? Tokens.accent : (ta.has-hover ? Tokens.text-primary : root.ink); filled: root.filled; }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                root.right-pressed(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
+// Tiny M/S/R/I button (11x11 in track headers, 19x18 in the inspector).
+export component SmallButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> on: false;
+    in property <color> on-color: Tokens.text-bright;
+    in property <length> font-size: 6px;
+    /// Inspector size: softer, slightly darker cap with a feathered shadow (track headers stay flat).
+    in property <bool> soft: false;
+    callback clicked;
+    border-radius: 2px;
+    background: on ? on-color : root.soft ? #2f3032 : Tokens.small-button;
+    drop-shadow-blur: root.soft ? 1.5px : 0px;
+    drop-shadow-color: root.soft ? #00000066 : transparent;
+    Text { text: root.text; color: root.on ? #18191c : #afafb1; font-size: root.font-size; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// Horizontal volume slider: groove + white handle. `pos` is 0..1, mapping done in Rust.
+// Zoom slider in the timeline and clip editor headers: a thin groove and a knob at `value`
+// (0..1), filled up to the knob with `fill`. Press or drag to set it; double-click resets it.
+export component ZoomSlider inherits Rectangle {
+    in property <float> value;
+    in property <bool> fill;
+    callback changed(float);
+    callback reset();
+    y: 4px; height: 20px;
+    accessible-role: slider;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+    accessible-value: root.value;
+    Rectangle { y: 9px; height: 2px; border-radius: 1px; background: #2f3036; }
+    if root.fill: Rectangle { x: 0; y: 9px; width: root.value * root.width; height: 2px; background: #e5e5e8; }
+    Rectangle { x: max(0px, min(root.width - 8px, root.value * root.width - 4px)); y: 6px; width: 8px; height: 8px; border-radius: 4px; background: #f2f2f2; }
+    TouchArea {
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.changed(max(0, min(1, self.mouse-x / self.width))); }
+        }
+        moved => { if (self.pressed) { root.changed(max(0, min(1, self.mouse-x / self.width))); } }
+        double-clicked => { root.reset(); }
+    }
+}
+
+export component HSlider inherits Rectangle {
+    in property <float> pos;
+    in property <length> handle-size: 7px;
+    in property <color> handle-color: Tokens.handle;
+    /// Groove lip: 1 device px on track sliders, 2 on the header volume.
+    in property <length> lip: Tokens.hairline;
+    callback moved(float);
+    callback released();
+    callback reset();
+    property <length> travel: self.width - self.handle-size;
+    property <bool> alt-reset;
+    groove := Inset {
+        height: root.height;
+        border-radius: self.height / 2;
+        lip: root.lip;
+        fill: root.lip > Tokens.hairline ? Tokens.bg-raised : Tokens.bg-slider-track;
+        bottom: root.lip > Tokens.hairline ? Tokens.inset-bottom : #3f4044;
+    }
+    Rectangle {
+        x: root.pos * root.travel;
+        width: root.handle-size;
+        height: root.handle-size;
+        border-radius: self.width / 2;
+        background: root.handle-color;
+    }
+    TouchArea {
+        pointer-event(e) => {
+            // ⌥-click: back to the default.
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && e.modifiers.alt) {
+                root.alt-reset = true;
+                root.reset();
+            } else if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.moved(max(0, min(1, (self.mouse-x - root.handle-size / 2) / root.travel)));
+            }
+            if (e.kind == PointerEventKind.up) { root.alt-reset = false; root.released(); }
+        }
+        moved => { if (!root.alt-reset) { root.moved(max(0, min(1, (self.mouse-x - root.handle-size / 2) / root.travel))); } }
+        double-clicked => { root.reset(); }
+    }
+}
+
+// Rotary knob: dark body, value tick, optional value arc. Angles in degrees, 0 = up, clockwise.
+export component Knob inherits Rectangle {
+    in property <float> value-angle: 0;
+    in property <bool> show-arc: false;
+    in property <float> arc-from: -135;
+    in property <length> body: 15.5px;
+    /// Distance of the value arc outside the body.
+    in property <float> arc-gap: 2.5;
+    /// Soft dark outer ring (header/inspector knobs); mixer strips use a flat body.
+    in property <bool> ring: true;
+    /// Inspector style: flat face lifted by a soft shadow inside a 270° groove ring that
+    /// carries the value arc (overrides `ring`). Bipolar knobs get a centre marker.
+    in property <bool> groove: false;
+    in property <float> groove-radius: 12.5;
+    in property <color> groove-color: Tokens.knob-groove;
+    in property <color> tick-color: #b9d3e4;
+    in property <color> arc-color: Tokens.value-blue;
+    in property <brush> ring-brush: @radial-gradient(circle, #111214 55%, #1c1d20 100%);
+    in property <brush> body-brush: root.ring ? @linear-gradient(180deg, #202125 0%, Tokens.bg-knob 100%) : #222327;
+    in property <length> arc-width: 1.5px;
+    in property <float> value;      // current value forwarded to drags
+    in property <float> min-value: -1;
+    in property <float> max-value: 1;
+    in property <float> sensitivity: 150; // px for the full range
+    callback value-changed(float);
+    callback released();
+    callback reset();
+    // Right press: the control menu (absolute window position; callers subtract the menu bar).
+    callback context(length, length);
+    property <float> start-value;
+    property <bool> fine;
+    property <bool> alt-reset;
+    property <float> cx: self.width / 1px / 2;
+    property <float> cy: self.height / 1px / 2;
+    property <float> r: self.body / 1px / 2;
+    property <float> arc-r: root.groove ? root.groove-radius : root.r + root.arc-gap;
+    // groove ring (270°, open at the bottom)
+    if root.groove: Path {
+        width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: root.groove-color; stroke-width: 1.5px; fill: transparent;
+        MoveTo { x: root.cx + root.groove-radius * sin(-135deg); y: root.cy - root.groove-radius * cos(-135deg); }
+        ArcTo { x: root.cx + root.groove-radius * sin(135deg); y: root.cy - root.groove-radius * cos(135deg); radius-x: root.groove-radius; radius-y: root.groove-radius; large-arc: true; sweep: true; }
+    }
+    if root.groove: Rectangle {
+        width: root.body; height: root.body;
+        border-radius: self.width / 2;
+        background: Tokens.knob-face;
+        border-width: 0.45px; border-color: #262729;
+        drop-shadow-offset-y: 2px; drop-shadow-blur: 5px; drop-shadow-color: #000000a6;
+    }
+    if root.groove && !root.show-arc: Path {
+        width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: root.arc-color; stroke-width: 1.2px;
+        MoveTo { x: root.cx; y: root.cy - root.groove-radius + 1.2; }
+        LineTo { x: root.cx; y: root.cy - root.groove-radius - 1.5; }
+    }
+    // soft outer ring
+    if root.ring && !root.groove: Rectangle {
+        width: root.body + 7px; height: root.body + 7px;
+        border-radius: self.width / 2;
+        background: root.ring-brush;
+    }
+    if !root.groove: Rectangle {
+        width: root.body; height: root.body;
+        border-radius: self.width / 2;
+        background: root.body-brush;
+        border-width: root.ring ? 0.5px : 1px;
+        border-color: root.ring ? #2e2f33 : #1b1c1f;
+    }
+    if root.show-arc: Path {
+        width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: root.arc-color;
+        stroke-width: root.arc-width;
+        fill: transparent;
+        MoveTo {
+            x: root.cx + root.arc-r * sin(root.arc-from * 1deg);
+            y: root.cy - root.arc-r * cos(root.arc-from * 1deg);
+        }
+        ArcTo {
+            x: root.cx + root.arc-r * sin(root.value-angle * 1deg);
+            y: root.cy - root.arc-r * cos(root.value-angle * 1deg);
+            radius-x: root.arc-r;
+            radius-y: root.arc-r;
+            large-arc: abs(root.value-angle - root.arc-from) > 180;
+            sweep: root.value-angle > root.arc-from;
+        }
+    }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-width: root.width / 1px; viewbox-height: root.height / 1px;
+        stroke: root.tick-color;
+        stroke-width: 1.2px;
+        stroke-line-cap: round;
+        MoveTo { x: root.cx + root.r * 0.5 * sin(root.value-angle * 1deg); y: root.cy - root.r * 0.5 * cos(root.value-angle * 1deg); }
+        LineTo { x: root.cx + root.r * 0.95 * sin(root.value-angle * 1deg); y: root.cy - root.r * 0.95 * cos(root.value-angle * 1deg); }
+    }
+    TouchArea {
+        mouse-cursor: ns-resize;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); }
+            // ⌥-click: back to the default.
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && e.modifiers.alt) { root.alt-reset = true; root.reset(); }
+            if (e.kind == PointerEventKind.down) { root.start-value = root.value; root.fine = e.modifiers.shift; }
+            // A cancelled drag ends its gesture too.
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.alt-reset = false; root.released(); }
+        }
+        moved => {
+            // ⇧-drag: a tenth of the speed, for fine changes.
+            if (!root.alt-reset) {
+                root.value-changed(max(root.min-value, min(root.max-value,
+                    root.start-value + (self.pressed-y - self.mouse-y) / 1px / root.sensitivity * (root.fine ? 0.1 : 1) * (root.max-value - root.min-value))));
+            }
+        }
+        double-clicked => { root.reset(); }
+    }
+}
+
+// On/off switch (Mono "Fold to mono").
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    callback toggled;
+    // Right press: the control menu (absolute window position; callers subtract the menu bar).
+    callback context(length, length);
+    width: 20px; height: 11px;
+    border-radius: self.height / 2;
+    background: on ? Tokens.value-blue : #3a3b40;
+    Rectangle {
+        x: root.on ? root.width - self.width - 1px : 1px;
+        width: 9px; height: 9px; border-radius: 4.5px;
+        background: #ffffff;
+    }
+    TouchArea {
+        clicked => { root.toggled(); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y); } }
+    }
+}
+
+// A text label positioned at an AX rect (x, y, height) with vertical centring.
+export component Label inherits Text {
+    color: Tokens.text-primary;
+    font-size: 9.5px;
+    font-weight: 600;
+    vertical-alignment: center;
+    height: 14.5px; // fallback system font sits ~0.75 pt higher than Inter when centred in 13 pt
+}
+

@@ -1,0 +1,686 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Nightly on main: catches what changes without a commit (a new stable Rust, a runner image
+  # update) and runs the full Windows self-test under WARP. A failed nightly opens (or comments
+  # on) a `ci-nightly` issue; the next passing one closes it (the scheduled-failure job).
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every job runs on a GitHub-hosted runner (free for public repositories):
+# macos-latest (Apple silicon), windows-latest and ubuntu-latest. There is no
+# audio endpoint and no GPU on them, so the engine's device tests skip (except
+# on Linux, which runs a headless PipeWire server) and the app smoke tests use
+# a software renderer.
+#
+# The repository is public, so pull requests from forks run this workflow too.
+# It never uses a self-hosted runner (that would run a stranger's code on our
+# machine), uses no secrets, its token can only read the repository, and pull
+# requests only restore caches (only pushes to main and the nightly run save
+# them), so a pull request cannot plant a cache that main would use. Actions
+# are pinned to full commit hashes; Dependabot keeps them current.
+#
+# Layout. Each system has two jobs that run side by side:
+#   tests (<system>)  the engine's standalone CMake build (warnings as errors)
+#                     and ctest, then `cargo test` over the workspace (debug);
+#   app (<system>)    the app's release build and its smoke tests (a
+#                     screenshot and the scripted self-test).
+#   self-test (Windows, part K)  the Windows self-test, in three parts side by
+#                     side, on the app (Windows) job's build (nightly, manual runs
+#                     and pull requests labelled `windows-self-test`);
+# plus `lint` (workflow, script and Rust formatting checks, seconds). The required checks are
+# `build-test (macOS)`, `build-test (Windows)` and `build-test (Linux)`: each
+# passes only when lint and every tests and app job passed, so one failure
+# turns all three red (the failing job is named in the check list).
+#
+# Pull requests run only what their changes can reach (tools/ci/changes.sh):
+# a documentation-only change builds nothing, an app-only change skips the
+# standalone engine build, an engine-test-only change skips the app. Jobs that
+# have nothing to do still run and pass, so the required checks always report.
+# Pushes to main and the nightly run do everything.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # CI builds start from a restored target dir, never edit-compile loops, so
+  # incremental data is dead weight (bigger cache, slower builds). Line tables
+  # keep file:line in test backtraces.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # Every C/C++ compile (the standalone engine build and the one the engine's
+  # build script runs) goes through ccache, so an unchanged engine file is
+  # compiled once and then served from the cache. ccache hashes the compiler
+  # (path, size, mtime), its flags and the preprocessed source, so a changed
+  # header, flag or compiler misses.
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_BASEDIR: ${{ github.workspace }}
+  CCACHE_NOHASHDIR: "true"
+  CCACHE_MAXSIZE: 1G
+  # Toolchain for `cargo fmt --check` and clippy (builds and tests use stable).
+  RUST_LINT_TOOLCHAIN: "1.97.0"
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # actionlint checks every workflow (expressions, job graph, action inputs)
+      # and runs shellcheck over their `run:` scripts. Pinned release, checked
+      # against its published SHA-256.
+      - name: Workflows (actionlint + shellcheck)
+        run: |
+          v=1.7.12
+          curl -sSfL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v$v/actionlint_${v}_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+      - name: CI scripts (shellcheck)
+        run: shellcheck -S warning tools/ci/*.sh tools/release/*.sh tools/*.sh
+      - name: Change detection (tools/ci/changes.sh)
+        run: tools/ci/test-changes.sh
+      - name: Release notes extraction
+        run: tools/release/test-changelog-notes.sh
+      - name: Release scanner lookup (tools/release/find-scanner.sh)
+        run: tools/release/test-find-scanner.sh
+      - name: Agent skills
+        run: python3 tools/agents/check_skills.py
+      - name: Feedback service (services/feedback)
+        run: node --test services/feedback/test/*.test.mjs
+      # Formatting is checked with a pinned toolchain (RUST_LINT_TOOLCHAIN,
+      # also used for clippy in `tests (Linux)`), so a new stable Rust cannot
+      # turn the job red overnight. Raise the pin by hand, in its own change.
+      - name: Rust formatting (cargo fmt --check)
+        run: |
+          rustup toolchain install "$RUST_LINT_TOOLCHAIN" --profile minimal --component rustfmt --no-self-update
+          cargo "+$RUST_LINT_TOOLCHAIN" fmt --all --check
+      - name: Engine pin checker (offline self-test)
+        run: tools/ci/engine_pins.py --self-test
+
+  tests:
+    name: tests (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            runner: macos-latest
+          - name: Windows
+            runner: windows-latest
+          - name: Linux
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge commit and its base, for the change check
+      - name: What this change needs
+        id: changes
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+            cat "$RUNNER_TEMP/changed.txt"
+            tools/ci/changes.sh < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/needs.txt"
+          else
+            printf 'engine=true\nrust=true\napp=true\n' > "$RUNNER_TEMP/needs.txt"
+          fi
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/needs.txt"
+          if grep -qE '^(engine|rust)=true' "$RUNNER_TEMP/needs.txt"; then run=true; else run=false; echo "Nothing in this change reaches the engine or Rust tests: skipping them."; fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+      - name: Rust toolchain (stable)
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Install build tools and system packages (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.run == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config ccache \
+            xvfb mesa-vulkan-drivers \
+            libpipewire-0.3-dev libasound2-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libfontconfig1-dev libfreetype-dev libudev-dev \
+            pipewire pipewire-bin pipewire-alsa wireplumber dbus
+      - name: Install Ninja and ccache (macOS)
+        if: runner.os == 'macOS' && steps.changes.outputs.run == 'true'
+        run: brew install ninja ccache
+      - name: Install ccache (Windows)
+        if: runner.os == 'Windows' && steps.changes.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          $v = '4.12.1'
+          $zip = Join-Path $env:RUNNER_TEMP 'ccache.zip'
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$v/ccache-$v-windows-x86_64.zip" -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($hash -ne '98AEA520D66905B8BA7A8E648A4CC0CA941D5E119D441F1E879A4A9045BF18F6') { throw "ccache zip checksum mismatch: $hash" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP "ccache-$v-windows-x86_64" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: MSVC developer environment (Windows)
+        if: runner.os == 'Windows' && steps.changes.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "no Visual Studio with the C++ x64 tools" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          }
+      - name: Tool versions and build directories
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          cmake --version | head -1
+          ninja --version
+          ccache --version | head -1
+          rustc --version
+          if [ "$RUNNER_OS" = "Windows" ]; then cl 2>&1 | head -1; else c++ --version | head -1; fi
+          echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
+          echo "DSTUDIO_DEPS_DIR=$GITHUB_WORKSPACE/.deps" >> "$GITHUB_ENV"
+      # The SDK downloads, the cargo target dir (debug builds only in this
+      # job) and the ccache store are restored on every run but saved only by
+      # pushes to main and the nightly run. Pull requests then start from
+      # main's latest build, and their own saves cannot fill the repository's
+      # 10 GB cache and evict main's.
+      - name: Restore SDK downloads
+        id: deps-cache
+        if: steps.changes.outputs.engine == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ hashFiles('engine/CMakeLists.txt') }}
+      # The cargo and ccache keys are new on every save. The cargo-v2 fallback
+      # is the layout before the tests/app split (one cache with both profiles).
+      - name: Restore cargo registry and target
+        if: steps.changes.outputs.run == 'true'
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-v3-${{ runner.os }}-tests-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            cargo-v3-${{ runner.os }}-tests-${{ hashFiles('Cargo.lock') }}-
+            cargo-v3-${{ runner.os }}-tests-
+            cargo-v2-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-
+            cargo-v2-${{ runner.os }}-
+      - name: Restore ccache
+        if: steps.changes.outputs.run == 'true'
+        id: ccache-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-v2-${{ runner.os }}-tests-${{ github.sha }}
+          restore-keys: |
+            ccache-v2-${{ runner.os }}-tests-
+            ccache-${{ runner.os }}-
+      # See tools/ci/prepare-target.sh: keeps this job's profile only, makes
+      # every source newer than the restored build, drops CMake caches made in
+      # another checkout and the engine build script's output.
+      - name: Prepare the restored build
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: tools/ci/prepare-target.sh debug
+      - name: Engine — configure
+        if: steps.changes.outputs.engine == 'true'
+        run: cmake -S engine -B engine/build-ci -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDSTUDIO_ENGINE_WERROR=ON "-DFETCHCONTENT_BASE_DIR=${{ env.DSTUDIO_DEPS_DIR }}"
+      - name: Engine — build
+        if: steps.changes.outputs.engine == 'true'
+        run: cmake --build engine/build-ci -- -k 0
+      # Linux has no sound card on the hosted runner, but it can run a real
+      # PipeWire server: a null sink (driven by the system clock like a
+      # device) and a loopback from its monitor to a virtual source. The
+      # device tests then open real PipeWire streams, and the duplex
+      # loopback tests (ctest and cargo) record what the engine plays and
+      # check every click lands at its timeline position
+      # (tools/ci/headless-pipewire.sh).
+      - name: Headless PipeWire graph (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.run == 'true'
+        # A loopback inside one graph may add or save one buffer from run to run
+        # (engine/tests/test_recording.cpp, device_duplex_loopback_*).
+        run: |
+          {
+            tools/ci/headless-pipewire.sh | sed -e "s/^export //" -e "s/'//g"
+            echo "DSTUDIO_TEST_LOOPBACK_INPUT=dstudio-loop-source"
+            echo "DSTUDIO_TEST_LOOPBACK_RIG_CYCLES=1"
+          } >> "$GITHUB_ENV"
+      - name: Engine — test
+        if: steps.changes.outputs.engine == 'true'
+        run: ctest --test-dir engine/build-ci --output-on-failure -j 4
+      - name: Engine — PipeWire device tests, verbose (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.engine == 'true' && !cancelled()
+        run: ctest --test-dir engine/build-ci -V -R "^(device_|transport_commands_across_device)"
+      # The same device tests through the ALSA backend: ALSA's null PCM
+      # (alsa_* tests) and, for the duplex loopback, ALSA PCMs routed into the
+      # headless graph by pipewire-alsa ("default" plays to the null sink, an
+      # asoundrc PCM records the loopback source). DSTUDIO_AUDIO_BACKEND=alsa
+      # makes ALSA serve the system default too.
+      - name: Engine — ALSA device tests, verbose (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.engine == 'true' && !cancelled()
+        env:
+          DSTUDIO_AUDIO_BACKEND: alsa
+          DSTUDIO_TEST_LOOPBACK_OUTPUT: alsa:default
+          DSTUDIO_TEST_LOOPBACK_INPUT: alsa:dstudio_loop_in
+        run: |
+          printf 'pcm.dstudio_loop_in {\n    type pipewire\n    capture_node "dstudio-loop-source"\n}\n' > ~/.asoundrc
+          ctest --test-dir engine/build-ci -V -R "^(alsa_|device_|transport_commands_across_device)"
+      # Plugin editor windows (X11): the main test run has no display, so the
+      # editor test skips there; here it opens the GUI test plugin's window on
+      # Xvfb and checks its size, its timer and fd callbacks, and closing.
+      - name: Engine — plugin editor windows on Xvfb (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.engine == 'true' && !cancelled()
+        run: xvfb-run -a ctest --test-dir engine/build-ci --output-on-failure -R "^plugin_editor_window_x11"
+      # Runs even when the engine tests failed (both results are reported; the
+      # job still fails). cargo test compiles every crate of the workspace, so
+      # there is no separate debug `cargo build`.
+      # Voice input's speech recognition test (crates/dstudio-app/src/voice.rs) runs the real
+      # model: the tiny whisper.cpp one (43 MB), pinned to a revision and checked by hash.
+      - name: Rust workspace — speech model for the voice input test
+        if: steps.changes.outputs.rust == 'true' && !cancelled()
+        shell: bash
+        run: |
+          f="$RUNNER_TEMP/ggml-tiny-q8_0.bin"
+          curl -fsSL --retry 3 -o "$f" https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q8_0.bin
+          # sha256sum on Linux and Windows (Git bash), shasum on macOS.
+          sum="sha256sum"; command -v sha256sum >/dev/null || sum="shasum -a 256"
+          echo "c2085835d3f50733e2ff6e4b41ae8a2b8d8110461e18821b09a15c40c42d1cca  $f" | $sum -c -
+          echo "DSTUDIO_SPEECH_MODEL=$f" >> "$GITHUB_ENV"
+      - name: Rust workspace — test
+        if: steps.changes.outputs.rust == 'true' && !cancelled()
+        run: cargo test --workspace --locked --no-fail-fast
+      # Clippy over every target with warnings as errors, on Linux only (the
+      # lints are the same on every system) and with the pinned lint toolchain.
+      - name: Rust workspace — clippy (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.rust == 'true' && !cancelled()
+        run: |
+          rustup toolchain install "$RUST_LINT_TOOLCHAIN" --profile minimal --component clippy --no-self-update
+          cargo "+$RUST_LINT_TOOLCHAIN" clippy --workspace --all-targets --locked -- -D warnings
+      - name: ccache statistics
+        if: steps.changes.outputs.run == 'true' && !cancelled()
+        run: ccache --show-stats
+      - name: Save SDK downloads
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.changes.outputs.engine == 'true' && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .deps
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+      - name: Save cargo registry and target
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.changes.outputs.run == 'true' && !cancelled()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      - name: Save ccache
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.changes.outputs.run == 'true' && !cancelled()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ${{ steps.ccache-cache.outputs.cache-primary-key }}
+
+  app:
+    name: app (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            runner: macos-latest
+          - name: Windows
+            runner: windows-latest
+          - name: Linux
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    # A release build without a cache takes most of this; the Windows self-test has its own jobs.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge commit and its base, for the change check
+      - name: What this change needs
+        id: changes
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+            cat "$RUNNER_TEMP/changed.txt"
+            tools/ci/changes.sh < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/needs.txt"
+          else
+            printf 'engine=true\nrust=true\napp=true\n' > "$RUNNER_TEMP/needs.txt"
+          fi
+          cat "$RUNNER_TEMP/needs.txt"
+          if grep -q '^app=true' "$RUNNER_TEMP/needs.txt"; then run=true; else run=false; echo "Nothing in this change reaches the app: skipping its build and smoke tests."; fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+      - name: Rust toolchain (stable)
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Install build tools and system packages (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.run == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config ccache \
+            xvfb mesa-vulkan-drivers \
+            libpipewire-0.3-dev libasound2-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libfontconfig1-dev libfreetype-dev libudev-dev \
+            pipewire pipewire-bin wireplumber dbus
+      - name: Install Ninja and ccache (macOS)
+        if: runner.os == 'macOS' && steps.changes.outputs.run == 'true'
+        run: brew install ninja ccache
+      - name: Install ccache (Windows)
+        if: runner.os == 'Windows' && steps.changes.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          $v = '4.12.1'
+          $zip = Join-Path $env:RUNNER_TEMP 'ccache.zip'
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$v/ccache-$v-windows-x86_64.zip" -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($hash -ne '98AEA520D66905B8BA7A8E648A4CC0CA941D5E119D441F1E879A4A9045BF18F6') { throw "ccache zip checksum mismatch: $hash" }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP "ccache-$v-windows-x86_64" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: MSVC developer environment (Windows)
+        if: runner.os == 'Windows' && steps.changes.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "no Visual Studio with the C++ x64 tools" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          }
+      - name: Tool versions and build directories
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: |
+          cmake --version | head -1
+          ninja --version
+          ccache --version | head -1
+          rustc --version
+          if [ "$RUNNER_OS" = "Windows" ]; then cl 2>&1 | head -1; else c++ --version | head -1; fi
+          echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
+      - name: Restore cargo registry and target
+        if: steps.changes.outputs.run == 'true'
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-v3-${{ runner.os }}-app-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            cargo-v3-${{ runner.os }}-app-${{ hashFiles('Cargo.lock') }}-
+            cargo-v3-${{ runner.os }}-app-
+            cargo-v2-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-
+            cargo-v2-${{ runner.os }}-
+      - name: Restore ccache
+        if: steps.changes.outputs.run == 'true'
+        id: ccache-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-v2-${{ runner.os }}-app-${{ github.sha }}
+          restore-keys: |
+            ccache-v2-${{ runner.os }}-app-
+            ccache-${{ runner.os }}-
+      - name: Prepare the restored build
+        if: steps.changes.outputs.run == 'true'
+        shell: bash
+        run: tools/ci/prepare-target.sh release
+      # Release build: the build users run.
+      - name: App — release build
+        if: steps.changes.outputs.run == 'true'
+        run: cargo build --release -p dstudio-app --locked
+      - name: ccache statistics
+        if: steps.changes.outputs.run == 'true' && !cancelled()
+        run: ccache --show-stats
+      # Saved before the smoke tests, so a hung self-test cannot lose them.
+      - name: Save cargo registry and target
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.changes.outputs.run == 'true' && !cancelled()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      - name: Save ccache
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.changes.outputs.run == 'true' && !cancelled()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ${{ steps.ccache-cache.outputs.cache-primary-key }}
+
+      # App smoke tests without a GPU or audio device: a reference-state
+      # screenshot and the scripted self-test, on a software renderer (Linux:
+      # Xvfb + Mesa lavapipe Vulkan; Windows: WARP via DX12). The self-test
+      # prints "self-test: P / N checks passed"; P must equal N (skipped checks
+      # are not counted in N), checked by tools/ci/self-test.sh.
+      - name: App — self-test (macOS)
+        if: runner.os == 'macOS' && steps.changes.outputs.run == 'true'
+        env:
+          RUST_BACKTRACE: "1"
+        run: tools/ci/self-test.sh macos "$CARGO_TARGET_DIR/release/device-studio" --self-test --no-audio
+      # Two self-tests: --no-audio (offline rendering and export, like macOS and
+      # Windows) and --self-test-audio (plays, records and exports through the
+      # headless PipeWire graph: a real output stream). Each takes about six
+      # minutes under lavapipe and they share nothing (each run has its own
+      # scratch folder), so they run side by side on their own X servers, with
+      # the screenshot: 6.3 minutes for both instead of 12.3 back to back on a
+      # 4-core machine, both passing.
+      - name: Headless PipeWire graph (Linux)
+        if: runner.os == 'Linux' && steps.changes.outputs.run == 'true'
+        run: tools/ci/headless-pipewire.sh | sed -e "s/^export //" -e "s/'//g" >> "$GITHUB_ENV"
+      - name: App — screenshot and self-tests (Linux, Xvfb + lavapipe)
+        if: runner.os == 'Linux' && steps.changes.outputs.run == 'true'
+        env:
+          WGPU_BACKEND: vulkan
+          SLINT_WGPU_CPU: "1" # Slint refuses CPU adapters (lavapipe) unless allowed
+          RUST_BACKTRACE: "1"
+        run: |
+          app="$CARGO_TARGET_DIR/release/device-studio"
+          xvfb-run -n 90 -s "-screen 0 1600x1000x24" "$app" --state reference-default --screenshot app-linux.png > "$RUNNER_TEMP/screenshot.log" 2>&1 &
+          shot=$!
+          tools/ci/self-test.sh linux xvfb-run -n 91 -s "-screen 0 1600x1000x24" "$app" --self-test --no-audio > "$RUNNER_TEMP/selftest.log" 2>&1 &
+          plain=$!
+          tools/ci/self-test.sh linux-audio xvfb-run -n 92 -s "-screen 0 1600x1000x24" "$app" --self-test-audio > "$RUNNER_TEMP/selftest-audio.log" 2>&1 &
+          audio=$!
+          shot_status=0; wait "$shot" || shot_status=$?
+          plain_status=0; wait "$plain" || plain_status=$?
+          audio_status=0; wait "$audio" || audio_status=$?
+          echo "::group::screenshot (exit status $shot_status)"; cat "$RUNNER_TEMP/screenshot.log"; echo "::endgroup::"
+          echo "::group::self-test --no-audio"; cat "$RUNNER_TEMP/selftest.log"; echo "::endgroup::"
+          echo "::group::self-test --self-test-audio"; cat "$RUNNER_TEMP/selftest-audio.log"; echo "::endgroup::"
+          grep -h -E "^self-test" "$RUNNER_TEMP/selftest.log" "$RUNNER_TEMP/selftest-audio.log"
+          if [ "$shot_status" -ne 0 ] || [ ! -s app-linux.png ]; then echo "::error title=Screenshot failed (Linux)::exit status $shot_status"; exit 1; fi
+          [ "$plain_status" -eq 0 ] && [ "$audio_status" -eq 0 ]
+      # A non-zero exit code, a missing screenshot or self-test summary, or a
+      # failed check fails the step.
+      - name: App — screenshot (Windows, WARP)
+        if: runner.os == 'Windows' && steps.changes.outputs.run == 'true'
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          WGPU_BACKEND: dx12
+          SLINT_WGPU_CPU: "1" # Slint refuses CPU adapters (WARP) unless allowed
+          RUST_BACKTRACE: "1"
+        run: |
+          $exe = Join-Path $env:CARGO_TARGET_DIR "release\device-studio.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList '--state','reference-default','--screenshot','app-windows.png' -NoNewWindow -Wait -PassThru -RedirectStandardError shot-windows-stderr.txt
+          Get-Content shot-windows-stderr.txt
+          "screenshot run exit code: 0x{0:X8}" -f $p.ExitCode
+          if (-not (Test-Path app-windows.png)) { throw "no screenshot" }
+          if ($p.ExitCode -ne 0) { throw "the app exited with 0x{0:X8}" -f $p.ExitCode }
+      # The Windows self-test runs in the windows-self-test jobs, on this build: the app, the
+      # plugin scanner and the test plugins it was built with. The exe looks for the last two
+      # at the absolute paths of this build directory, which is the same on every Windows
+      # runner (D:\a\device\device\target), so they are restored there.
+      - name: Keep the build for the Windows self-test
+        if: >-
+          runner.os == 'Windows' && steps.changes.outputs.run == 'true' &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+           (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'windows-self-test')))
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-self-test-build
+          path: |
+            target/release/device-studio.exe
+            target/release/build/dstudio-engine-*/out/build/dstudio_plugin_scanner.exe
+            target/release/build/dstudio-engine-*/out/build/test_plugins/
+            target/release/build/dstudio-engine/*/out/build/dstudio_plugin_scanner.exe
+            target/release/build/dstudio-engine/*/out/build/test_plugins/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload app screenshots and self-test logs
+        if: steps.changes.outputs.run == 'true' && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ runner.os }}
+          path: |
+            app-*.png
+            selftest-*.txt
+            shot-*.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The Windows self-test under WARP, in its three parts side by side (--self-test-part, the
+  # sections listed in crates/dstudio-app/src/selftest.rs). The whole test took 44 to 55 minutes
+  # in one job in November 2026 and grows with every section; each part runs the shared setup and
+  # about a third of the rest, about 20 to 25 minutes. Nightly, on demand, and on app-affecting
+  # pull requests with the `windows-self-test` label (add the label, then push).
+  windows-self-test:
+    name: self-test (Windows, part ${{ matrix.part }})
+    needs: app
+    # Also when another system's app job failed; without the Windows build it fails at the download.
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'windows-self-test')))
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge commit and its base, for the change check
+      - name: What this change needs
+        id: changes
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD | tools/ci/changes.sh > "$RUNNER_TEMP/needs.txt"
+          else
+            echo app=true > "$RUNNER_TEMP/needs.txt"
+          fi
+          if grep -q '^app=true' "$RUNNER_TEMP/needs.txt"; then run=true; else run=false; echo "Nothing in this change reaches the app: no self-test."; fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the app (Windows) build
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-self-test-build
+          path: target/release
+      - name: App — self-test (Windows, WARP, part ${{ matrix.part }})
+        if: steps.changes.outputs.run == 'true'
+        timeout-minutes: 40
+        shell: pwsh
+        env:
+          WGPU_BACKEND: dx12
+          SLINT_WGPU_CPU: "1" # Slint refuses CPU adapters (WARP) unless allowed
+          RUST_BACKTRACE: "1"
+        run: pwsh tools/ci/self-test-windows.ps1 -Exe target\release\device-studio.exe -Name windows-part${{ matrix.part }} -Part ${{ matrix.part }}
+      - name: Upload the self-test logs
+        if: steps.changes.outputs.run == 'true' && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selftest-windows-part${{ matrix.part }}
+          path: selftest-*.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # A scheduled run that failed opens a `ci-nightly` issue, or comments on the open one, so a
+  # failure that comes without a commit is seen; the next passing scheduled run closes it.
+  scheduled-failure:
+    name: report the nightly run
+    needs: [lint, tests, app, windows-self-test]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository == 'devicedaw/device' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # list the run's failed jobs
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+      - name: Open, comment on or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          TITLE: Nightly CI failed
+        run: tools/ci/scheduled-run-issue.sh
+
+  # The required checks. One per system so branch protection keeps the names it
+  # already requires; each passes only when every job above passed (a job with
+  # nothing to do for a change passes too).
+  build-test:
+    name: build-test (${{ matrix.name }})
+    needs: [lint, tests, app, windows-self-test]
+    if: ${{ !cancelled() }}
+    strategy:
+      matrix:
+        name: [macOS, Windows, Linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every CI job passed
+        env:
+          LINT: ${{ needs.lint.result }}
+          TESTS: ${{ needs.tests.result }}
+          APP: ${{ needs.app.result }}
+          # Skipped unless the run includes the Windows self-test (nightly, manual, labelled).
+          WINDOWS_SELF_TEST: ${{ needs.windows-self-test.result }}
+        run: |
+          echo "lint: $LINT"
+          echo "tests (all systems): $TESTS"
+          echo "app (all systems): $APP"
+          echo "self-test (Windows, all parts): $WINDOWS_SELF_TEST"
+          [ "$LINT" = success ] && [ "$TESTS" = success ] && [ "$APP" = success ] &&
+            { [ "$WINDOWS_SELF_TEST" = success ] || [ "$WINDOWS_SELF_TEST" = skipped ]; }
