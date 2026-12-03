@@ -1,10 +1,8 @@
 {
   // wav0.app landing page. Deploy a preview with `bunx wrangler deploy` from this folder
-  // (account op0/cordrun). It serves on wav0-site.opzero.workers.dev only: there is no route
-  // or custom domain here on purpose. Pointing wav0.app at it waits for Arth's yes.
+  // with the Cloudflare account that holds the wav0.app zone.
   "name": "wav0-site",
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
-  "account_id": "b417a100fad461199b2de0d9d486cdfa",
   "workers_dev": true
 }
