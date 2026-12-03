@@ -21,7 +21,7 @@ jobs:
   check:
     name: check
     # Scheduled runs only in the main repository, not in forks.
-    if: github.event_name != 'schedule' || github.repository == 'devicedaw/device'
+    if: github.event_name != 'schedule' || github.repository == 'op0ai/wav0'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

@@ -3,7 +3,7 @@ fn main() {
     windows_icon();
 }
 
-/// device-studio.exe carries the app icon (icons/device.ico, made by tools/art/make-icons.mjs),
+/// wav0-studio.exe carries the app icon (icons/wav0.ico, made by tools/art/make-icons.mjs),
 /// so Explorer, the taskbar and shortcuts show it.
 #[cfg(windows)]
 fn windows_icon() {
@@ -11,12 +11,12 @@ fn windows_icon() {
         return;
     }
     let dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
-    let ico = std::path::Path::new(&dir).join("icons").join("device.ico");
+    let ico = std::path::Path::new(&dir).join("icons").join("wav0.ico");
     println!("cargo:rerun-if-changed={}", ico.display());
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
-    let rc = out.join("device.rc");
+    let rc = out.join("wav0.rc");
     // rc.exe takes forward slashes, which need no escaping in its string literals.
-    std::fs::write(&rc, format!("1 ICON \"{}\"\n", ico.display().to_string().replace('\\', "/"))).expect("write device.rc");
+    std::fs::write(&rc, format!("1 ICON \"{}\"\n", ico.display().to_string().replace('\\', "/"))).expect("write wav0.rc");
     embed_resource::compile(&rc, embed_resource::NONE).manifest_optional().expect("compile the icon resource");
 }
 

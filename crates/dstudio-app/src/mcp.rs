@@ -3,10 +3,10 @@
 //!
 //! Two halves in one executable:
 //!
-//! * **Relay** (`device-studio mcp`): what an AI app such as Claude Desktop starts. It speaks MCP
+//! * **Relay** (`wav0-studio mcp`): what an AI app such as Claude Desktop starts. It speaks MCP
 //!   (JSON-RPC 2.0, one message per line) on stdin/stdout, answers `initialize` and `tools/list`
 //!   itself, and forwards each `tools/call` to the running app. It opens no window.
-//!   `device-studio mcp --client <name>` pins the client name the relay sends in its hello
+//!   `wav0-studio mcp --client <name>` pins the client name the relay sends in its hello
 //!   (the hyperjam setup passes `--client hyperjam`); without it the name comes from `initialize`.
 //! * **Server** (inside the app, Settings › General › Let AI apps control wav0 Studio): a loopback TCP
 //!   listener. A connection first sends `{"secret", "client"}`; the secret is the one in the
@@ -127,7 +127,7 @@ pub fn tools() -> Value {
 }
 
 fn app_exe() -> String {
-    std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "device-studio".into())
+    std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "wav0-studio".into())
 }
 
 /// The Claude Desktop (and Cursor, Claude Code...) config entry that starts the relay.
@@ -153,7 +153,7 @@ pub fn pinned_client(args: &[String]) -> Option<String> {
     Some(clean_client(args.get(i + 1)?.trim())).filter(|c| !c.is_empty())
 }
 
-// ---------------------------------------------------------------- relay (device-studio mcp)
+// ---------------------------------------------------------------- relay (wav0-studio mcp)
 
 /// One MCP message in, at most one out. `call` forwards a `tools/call` to the app. A `pinned`
 /// client name (`--client`) is kept even when `initialize` names another.
@@ -234,7 +234,7 @@ fn connect(client: &str) -> Result<(TcpStream, BufReader<TcpStream>), String> {
     Ok((s, r))
 }
 
-/// `device-studio mcp [--client <name>]`: relay MCP on stdin/stdout until stdin closes.
+/// `wav0-studio mcp [--client <name>]`: relay MCP on stdin/stdout until stdin closes.
 /// `args` are the arguments after `mcp`. Returns the exit code.
 pub fn run_relay(args: &[String]) -> i32 {
     let stdin = std::io::stdin();

@@ -2,7 +2,7 @@
 # Runs one app self-test and checks its result (CI, macOS and Linux):
 #
 #   tools/ci/self-test.sh <name> <command...>
-#   tools/ci/self-test.sh linux xvfb-run -a target/release/device-studio --self-test --no-audio
+#   tools/ci/self-test.sh linux xvfb-run -a target/release/wav0-studio --self-test --no-audio
 #
 # The run's stdout and stderr go to selftest-<name>.txt and selftest-<name>-stderr.txt (CI
 # uploads them). It passes when the app printed "self-test: P / N checks passed" with P = N

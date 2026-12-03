@@ -56,7 +56,7 @@ jobs:
   scheduled-failure:
     name: Report the scheduled run
     needs: rustsec
-    if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository == 'devicedaw/device' }}
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository == 'op0ai/wav0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

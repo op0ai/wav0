@@ -2,13 +2,13 @@ name: Release
 
 # Builds the installable packages and, for a version tag, publishes them as a draft
 # GitHub release:
-#   macOS    Device-<version>-macos-universal.dmg      (Apple silicon + Intel)
-#   Windows  Device-<version>-windows-x64-setup.exe    (installer)
-#            Device-<version>-windows-x64.zip          (portable)
-#   Linux    Device-<version>-linux-x86_64.tar.gz
-#            Device-<version>-linux-aarch64.tar.gz
-# A release also carries each package without the version in its name (Device-macos-universal.dmg
-# and so on), so https://github.com/devicedaw/device/releases/latest/download/<name> always
+#   macOS    wav0-Studio-<version>-macos-universal.dmg      (Apple silicon + Intel)
+#   Windows  wav0-Studio-<version>-windows-x64-setup.exe    (installer)
+#            wav0-Studio-<version>-windows-x64.zip          (portable)
+#   Linux    wav0-Studio-<version>-linux-x86_64.tar.gz
+#            wav0-Studio-<version>-linux-aarch64.tar.gz
+# A release also carries each package without the version in its name (wav0-Studio-macos-universal.dmg
+# and so on), so https://github.com/op0ai/wav0/releases/latest/download/<name> always
 # downloads the newest release.
 #
 # Releasing (docs/building.md > Versions and releases): a release PR sets `version` in the
@@ -138,7 +138,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "build/macos-${{ matrix.arch }}"
-          cp "target/${{ matrix.triple }}/release/device-studio" "build/macos-${{ matrix.arch }}/"
+          cp "target/${{ matrix.triple }}/release/wav0-studio" "build/macos-${{ matrix.arch }}/"
           scanner=$(bash tools/release/find-scanner.sh "target/${{ matrix.triple }}/release")
           cp "$scanner" "build/macos-${{ matrix.arch }}/"
           lipo -info "build/macos-${{ matrix.arch }}"/*
@@ -172,14 +172,14 @@ jobs:
           DSTUDIO_MACOS_X86_DIR: build/macos-x86_64
         run: |
           bash tools/release/package-macos.sh build/macos
-          ditto -c -k --keepParent "build/macos/wav0 Studio.app" build/macos/Device-app.zip
+          ditto -c -k --keepParent "build/macos/wav0 Studio.app" build/macos/wav0-Studio-app.zip
       # The unsigned app goes to the signing job (tags only); every other run makes an
       # ad hoc signed .dmg here, with no secrets in reach.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
           name: macos-app
-          path: build/macos/Device-app.zip
+          path: build/macos/wav0-Studio-app.zip
           if-no-files-found: error
           retention-days: 1
       - name: Package .dmg (ad hoc signed)
@@ -217,7 +217,7 @@ jobs:
           name: macos-app
           path: build/macos
       - name: Unpack the app
-        run: ditto -x -k build/macos/Device-app.zip build/macos
+        run: ditto -x -k build/macos/wav0-Studio-app.zip build/macos
       - name: Import the signing certificate and the notary key
         id: cert
         if: env.HAS_SIGNING_CERTIFICATE == 'true'
@@ -309,7 +309,7 @@ jobs:
         with:
           name: windows-self-test-build
           path: |
-            target/release/device-studio.exe
+            target/release/wav0-studio.exe
             target/release/build/dstudio-engine-*/out/build/dstudio_plugin_scanner.exe
             target/release/build/dstudio-engine-*/out/build/test_plugins/
             target/release/build/dstudio-engine/*/out/build/dstudio_plugin_scanner.exe
@@ -326,14 +326,14 @@ jobs:
           SLINT_WGPU_CPU: '1' # WARP: no GPU on the runner
         run: |
           $setup = Get-ChildItem dist -Filter '*-setup.exe' | Select-Object -First 1
-          $dir = Join-Path $env:RUNNER_TEMP 'Device'
+          $dir = Join-Path $env:RUNNER_TEMP 'wav0-Studio'
           $p = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', "/DIR=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
-          foreach ($f in 'device-studio.exe', 'dstudio_plugin_scanner.exe', 'vcruntime140.dll') {
+          foreach ($f in 'wav0-studio.exe', 'dstudio_plugin_scanner.exe', 'vcruntime140.dll') {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "$f not installed" }
           }
           $shot = Join-Path $env:RUNNER_TEMP 'windows.png'
-          $p = Start-Process -FilePath (Join-Path $dir 'device-studio.exe') -ArgumentList '--state', 'reference-default', '--screenshot', $shot -NoNewWindow -Wait -PassThru
+          $p = Start-Process -FilePath (Join-Path $dir 'wav0-studio.exe') -ArgumentList '--state', 'reference-default', '--screenshot', $shot -NoNewWindow -Wait -PassThru
           "exit code: 0x{0:X8}" -f $p.ExitCode
           if (-not (Test-Path $shot)) { throw "the installed app did not render" }
           if ($p.ExitCode -ne 0) { throw "the installed app exited with 0x{0:X8}" -f $p.ExitCode }
@@ -373,7 +373,7 @@ jobs:
           WGPU_BACKEND: dx12
           SLINT_WGPU_CPU: '1' # WARP: no GPU on the runner
           RUST_BACKTRACE: '1'
-        run: pwsh tools/ci/self-test-windows.ps1 -Exe target\release\device-studio.exe -Name windows-part${{ matrix.part }} -Part ${{ matrix.part }}
+        run: pwsh tools/ci/self-test-windows.ps1 -Exe target\release\wav0-studio.exe -Name windows-part${{ matrix.part }} -Part ${{ matrix.part }}
       - name: Upload the self-test logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -434,8 +434,8 @@ jobs:
           tar -C "$RUNNER_TEMP/unpack" -xzf dist/*.tar.gz
           install_sh=("$RUNNER_TEMP"/unpack/*/install.sh)
           "${install_sh[0]}" "$RUNNER_TEMP/prefix"
-          test -x "$RUNNER_TEMP/prefix/lib/device-studio/dstudio_plugin_scanner"
-          xvfb-run -a -s "-screen 0 1600x1000x24" "$RUNNER_TEMP/prefix/bin/device-studio" \
+          test -x "$RUNNER_TEMP/prefix/lib/wav0-studio/dstudio_plugin_scanner"
+          xvfb-run -a -s "-screen 0 1600x1000x24" "$RUNNER_TEMP/prefix/bin/wav0-studio" \
             --state reference-default --screenshot "$RUNNER_TEMP/linux.png"
           test -s "$RUNNER_TEMP/linux.png"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -467,7 +467,7 @@ jobs:
           pattern: package-*
           merge-multiple: true
       # A copy of each package without the version in its name, so a link to
-      # releases/latest/download/Device-macos-universal.dmg (the website's download buttons)
+      # releases/latest/download/wav0-Studio-macos-universal.dmg (the website's download buttons)
       # always gets the newest release.
       - name: Stable download names
         working-directory: dist
@@ -475,8 +475,8 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          for f in "Device-$VERSION-"*; do
-            cp -- "$f" "Device-${f#"Device-$VERSION-"}"
+          for f in "wav0-Studio-$VERSION-"*; do
+            cp -- "$f" "wav0-Studio-${f#"wav0-Studio-$VERSION-"}"
           done
           ls -l
       - name: Checksums
@@ -486,7 +486,7 @@ jobs:
           mv "$RUNNER_TEMP/SHA256SUMS.txt" SHA256SUMS.txt
           cat SHA256SUMS.txt
       # SLSA build provenance for every package: anyone can check that a download was built
-      # by this workflow from this tag with `gh attestation verify <file> --repo devicedaw/device`.
+      # by this workflow from this tag with `gh attestation verify <file> --repo op0ai/wav0`.
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -504,7 +504,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             "${prerelease[@]}" \
-            --title "Device $VERSION" \
+            --title "wav0 Studio $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             --generate-notes \
             --verify-tag

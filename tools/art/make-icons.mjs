@@ -1,10 +1,10 @@
 // Renders the app icon (docs/art/icon/*.svg) into the files the app and its packages carry,
 // in crates/dstudio-app/icons/:
 //
-//   device.icns      macOS bundle icon (16 to 1024 px, from app-icon-macos.svg)
-//   device.ico       Windows executable and installer icon (16 to 256 px, from app-icon.svg)
-//   device-256.png   window icon (Windows, Linux) and the Linux desktop entry's icon
-//   device-macos-512.png  Dock icon when the app runs outside its bundle (cargo run)
+//   wav0.icns      macOS bundle icon (16 to 1024 px, from app-icon-macos.svg)
+//   wav0.ico       Windows executable and installer icon (16 to 256 px, from app-icon.svg)
+//   wav0-256.png   window icon (Windows, Linux) and the Linux desktop entry's icon
+//   wav0-macos-512.png  Dock icon when the app runs outside its bundle (cargo run)
 //
 //   npm install --no-save playwright && npx playwright install chromium   (once)
 //   node tools/art/make-icons.mjs
@@ -57,8 +57,8 @@ const body = Buffer.concat(entries);
 const icnsHead = Buffer.alloc(8);
 icnsHead.write("icns", 0, "ascii");
 icnsHead.writeUInt32BE(body.length + 8, 4);
-writeFileSync(join(out, "device.icns"), Buffer.concat([icnsHead, body]));
-writeFileSync(join(out, "device-macos-512.png"), mac.get(512));
+writeFileSync(join(out, "wav0.icns"), Buffer.concat([icnsHead, body]));
+writeFileSync(join(out, "wav0-macos-512.png"), mac.get(512));
 
 // ICO: ICONDIR, one ICONDIRENTRY per size, then the PNGs.
 const icoSizes = [16, 24, 32, 48, 64, 128, 256];
@@ -79,7 +79,7 @@ icoSizes.forEach((s, i) => {
   dir.writeUInt32LE(offset, e + 12);
   offset += pngs[i].length;
 });
-writeFileSync(join(out, "device.ico"), Buffer.concat([dir, ...pngs]));
-writeFileSync(join(out, "device-256.png"), pngs[icoSizes.indexOf(256)]);
+writeFileSync(join(out, "wav0.ico"), Buffer.concat([dir, ...pngs]));
+writeFileSync(join(out, "wav0-256.png"), pngs[icoSizes.indexOf(256)]);
 if (browser) await browser.close();
-for (const f of ["device.icns", "device.ico", "device-256.png", "device-macos-512.png"]) console.log(`crates/dstudio-app/icons/${f}`);
+for (const f of ["wav0.icns", "wav0.ico", "wav0-256.png", "wav0-macos-512.png"]) console.log(`crates/dstudio-app/icons/${f}`);

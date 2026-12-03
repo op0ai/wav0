@@ -43,7 +43,7 @@ fi
 codesign --verify --strict --verbose=2 "$app"
 
 ln -s /Applications "$work/dmg/Applications"
-dmg="$out/Device-$version-macos-universal.dmg"
+dmg="$out/wav0-Studio-$version-macos-universal.dmg"
 rm -f "$dmg"
 hdiutil create -volname "wav0 Studio $version" -srcfolder "$work/dmg" -fs HFS+ -format UDZO -ov "$dmg"
 

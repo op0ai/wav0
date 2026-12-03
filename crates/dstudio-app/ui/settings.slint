@@ -163,7 +163,7 @@ component SearchHit inherits Rectangle {
 
 // General page. Startup, Projects folder, Playhead on stop, Sections move clips, the three
 // plugin window switches, the Assistant's listen switch and the Voice rows work (prefs.general,
-// prefs.voice). (No sample licensing row: Device has no online service, roadmap Q3.)
+// prefs.voice). (No sample licensing row: wav0 Studio has no online service, roadmap Q3.)
 component GeneralPage inherits Rectangle {
     property <length> sw-x: root.width - 20.5px - 22.5px;
     FieldLabel { x: 20.5px; y: 33px; height: 24px; text: "General"; font-size: 17.25px; font-weight: 700; }
@@ -216,7 +216,7 @@ component GeneralPage inherits Rectangle {
         }
     }
     // AI apps (spec 023, src/mcp.rs): Copy setup copies the config an AI app needs to start
-    // `device-studio mcp`; the line under it says which app last connected.
+    // `wav0-studio mcp`; the line under it says which app last connected.
     setup-copy := TextInput { x: 0; y: 0; width: 0; height: 0; text: Studio.ai-apps-setup; read-only: true; color: transparent; }
     Rectangle {
         x: root.sw-x - 8.5px - 76px; y: 449.8px; width: 76px; height: 17.25px; border-radius: 8.6px;

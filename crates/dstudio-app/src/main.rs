@@ -1,10 +1,10 @@
-//! Device desktop application (milestone 1).
+//! wav0 Studio desktop application (milestone 1).
 //!
 //! Slint shell (FemtoVG on wgpu 30) + our own wgpu timeline renderer
 //! (`gpu/`), wired to the real `dstudio_core::Document` and the C++ engine.
 //!
 //! ```text
-//! device-studio [--open <dir>] [--import <wav>...] [--save-to <dir>] [--no-audio]
+//! wav0-studio [--open <dir>] [--import <wav>...] [--save-to <dir>] [--no-audio]
 //!              [--demo] [--state reference-default|reference-mixer|reference-assistant|reference-midi-clip|reference-pianoroll|reference-synth|reference-input-menu|reference-clip-menu|review-clip-menu|reference-settings-audio|review-settings-audio-devices|review-settings-recording-offset|reference-devices-effects|reference-automation|review-automation|review-automation-picker|review-recording|review-midi-recording|review-settings-midi|review-device-chain|review-settings-plugins]
 //!              [--synth-page <0..8>  (with --state reference-synth: category page to show)]
 //!              [--assistant-fixture <turns.json>  (TEST provider: canned replies, no network)]
@@ -1743,7 +1743,7 @@ fn main() {
     let code = match run() {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("device-studio: {e}");
+            eprintln!("wav0-studio: {e}");
             1
         }
     };
@@ -1795,7 +1795,7 @@ fn suppress_appkit_menu_items() {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
-    // `device-studio mcp`: the relay an AI app starts (src/mcp.rs). No window, no audio.
+    // `wav0-studio mcp`: the relay an AI app starts (src/mcp.rs). No window, no audio.
     if std::env::args().nth(1).as_deref() == Some("mcp") {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         exit_now(mcp::run_relay(&rest));
@@ -1860,6 +1860,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let selector = selector
         .with_winit_window_attributes_hook(move |attrs| if offscreen { attrs.with_visible(false).with_active(false) } else { attrs });
     selector.select()?;
+    // Linux: the window's Wayland app_id and X11 WM_CLASS, the name of the desktop entry
+    // (wav0-studio.desktop, StartupWMClass), so launchers group the window with it.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = slint::set_xdg_app_id("wav0-studio");
 
     let app = AppWindow::new()?;
     let studio = app.global::<Studio>();
@@ -1931,7 +1935,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         c.shortcuts_load();
         c.settings.headless = !use_prefs;
         if use_prefs {
-            c.mcp_sync(); // Settings › General › Let AI apps control Device
+            c.mcp_sync(); // Settings › General › Let AI apps control wav0 Studio
         }
         if args.self_test {
             // Recording in the self-test uses injected input only (render_offline_with_input)
@@ -2226,7 +2230,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     CLIP_MENU_AUDIO.store(args.clip_menu_audio, std::sync::atomic::Ordering::Relaxed);
     if CLIP_FADES_REVIEW.load(std::sync::atomic::Ordering::Relaxed) || args.clip_menu_audio {
         // A 4 s pad (three detuned sines) on the Audio track at bar 2 (review-clip-menu opens its menu).
-        let dir = std::env::temp_dir().join("device-studio-review");
+        let dir = std::env::temp_dir().join("wav0-studio-review");
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("Pad.wav");
         let pad: Vec<f32> = (0..192_000)
@@ -2245,7 +2249,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     if CLIP_TAKES_REVIEW.load(std::sync::atomic::Ordering::Relaxed) {
         // Three 2 s passes of a plucked phrase, each louder than the last, as one file.
-        let dir = std::env::temp_dir().join("device-studio-review");
+        let dir = std::env::temp_dir().join("wav0-studio-review");
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("Loop take.wav");
         let take: Vec<f32> = (0..288_000)
@@ -2584,7 +2588,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let started = Instant::now();
         clip_menu_timer.start(slint::TimerMode::Repeated, Duration::from_millis(20), move || {
             if shown_ticks.get() < 10 && started.elapsed() > Duration::from_secs(3) {
-                eprintln!("device-studio: --clip-menu {m}: its editor never appeared; use a --state that shows it (0, 1: an audio clip; 3, 4, 5: a MIDI clip)");
+                eprintln!("wav0-studio: --clip-menu {m}: its editor never appeared; use a --state that shows it (0, 1: an audio clip; 3, 4, 5: a MIDI clip)");
                 std::process::exit(2);
             }
             let Ok(mut c) = ctl.try_borrow_mut() else { return };

@@ -9,7 +9,7 @@
 
 [Setup]
 ; A fixed id: later versions upgrade this install instead of adding a second one. wav0 Studio has
-; its own id so it never upgrades over an installed Device.
+; its own id so it never upgrades over an installed copy of upstream Device.
 AppId={{310EF746-672E-4041-8206-76D691DEE9E8}
 AppName=wav0 Studio
 AppVersion={#AppVersion}
@@ -17,11 +17,11 @@ AppVerName=wav0 Studio {#AppVersion}
 DefaultDirName={autopf}\wav0 Studio
 DefaultGroupName=wav0 Studio
 UsePreviousGroup=no
-UninstallDisplayIcon={app}\device-studio.exe
-; The installer's own icon; the app's icon is built into device-studio.exe (crates/dstudio-app/build.rs).
-SetupIconFile=..\..\crates\dstudio-app\icons\device.ico
+UninstallDisplayIcon={app}\wav0-studio.exe
+; The installer's own icon; the app's icon is built into wav0-studio.exe (crates/dstudio-app/build.rs).
+SetupIconFile=..\..\crates\dstudio-app\icons\wav0.ico
 OutputDir={#OutputDir}
-OutputBaseFilename=Device-{#AppVersion}-windows-x64-setup
+OutputBaseFilename=wav0-Studio-{#AppVersion}-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -41,9 +41,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
-Name: "{group}\wav0 Studio"; Filename: "{app}\device-studio.exe"
+Name: "{group}\wav0 Studio"; Filename: "{app}\wav0-studio.exe"
 Name: "{group}\Uninstall wav0 Studio"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\wav0 Studio"; Filename: "{app}\device-studio.exe"; Tasks: desktopicon
+Name: "{autodesktop}\wav0 Studio"; Filename: "{app}\wav0-studio.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\device-studio.exe"; Description: "{cm:LaunchProgram,wav0 Studio}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\wav0-studio.exe"; Description: "{cm:LaunchProgram,wav0 Studio}"; Flags: nowait postinstall skipifsilent

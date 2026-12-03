@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wraps the release build in "wav0 Studio.app", so macOS names the app menu, About, Hide and
 # Quit "wav0 Studio" instead of the executable's name. (wav0 Studio is a modified version of
-# Device, github.com/devicedaw/device, AGPL-3.0-or-later; the executable keeps its upstream name.)
+# Device, github.com/devicedaw/device, AGPL-3.0-or-later.)
 # Usage: tools/macos-bundle.sh [output dir]   (default: $CARGO_TARGET_DIR/release or target/release)
 # DSTUDIO_APP_EXE and DSTUDIO_SCANNER_EXE override the executables to bundle (the release
 # workflow passes universal binaries). The plugin scanner goes next to the app executable in
@@ -11,7 +11,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 release="${CARGO_TARGET_DIR:-$root/target}/release"
 out="${1:-$release}"
-exe="${DSTUDIO_APP_EXE:-$release/device-studio}"
+exe="${DSTUDIO_APP_EXE:-$release/wav0-studio}"
 [ -x "$exe" ] || { echo "no $exe: run cargo build --release -p dstudio-app first" >&2; exit 1; }
 scanner="${DSTUDIO_SCANNER_EXE:-}"
 if [ -z "$scanner" ]; then
@@ -23,8 +23,8 @@ app="$out/wav0 Studio.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 # The app icon (crates/dstudio-app/icons, made by tools/art/make-icons.mjs).
-cp "$root/crates/dstudio-app/icons/device.icns" "$app/Contents/Resources/device.icns"
-cp "$exe" "$app/Contents/MacOS/device-studio"
+cp "$root/crates/dstudio-app/icons/wav0.icns" "$app/Contents/Resources/wav0.icns"
+cp "$exe" "$app/Contents/MacOS/wav0-studio"
 if [ -n "$scanner" ] && [ -x "$scanner" ]; then
   cp "$scanner" "$app/Contents/MacOS/dstudio_plugin_scanner"
 else
@@ -38,8 +38,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleName</key><string>wav0 Studio</string>
     <key>CFBundleDisplayName</key><string>wav0 Studio</string>
     <key>CFBundleIdentifier</key><string>app.wav0.studio</string>
-    <key>CFBundleExecutable</key><string>device-studio</string>
-    <key>CFBundleIconFile</key><string>device.icns</string>
+    <key>CFBundleExecutable</key><string>wav0-studio</string>
+    <key>CFBundleIconFile</key><string>wav0.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
     <key>CFBundleVersion</key><string>$version</string>

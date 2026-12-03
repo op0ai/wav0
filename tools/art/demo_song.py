@@ -2,7 +2,7 @@
 """Write the demo song used for app screenshots: a full arrangement, not a test state.
 
     python3 tools/art/demo_song.py "/tmp/Night Drive"
-    device-studio --open "/tmp/Night Drive" --showcase arrange ...
+    wav0-studio --open "/tmp/Night Drive" --showcase arrange ...
 
 The app titles a project after its folder, so keep the folder name "Night Drive".
 
@@ -169,7 +169,7 @@ delay_t = track("Delay", "return", 8, 0.7, height=0.4)
 def device(t, builtin_id, params=None):
     t["devices"].append({"id": nid(), "enabled": True, "state": None, "params": params or {},
                          "plugin": {"format": "builtin", "id": builtin_id, "kind": "effect", "name": builtin_id,
-                                    "path": None, "vendor": "Device", "version": ""}})
+                                    "path": None, "vendor": "wav0", "version": ""}})
 
 
 device(drum_t, "glue-compressor")
@@ -254,6 +254,6 @@ project = {
     "sections": [{"id": nid(), "name": n, "color": c, "length": b * BAR} for n, b, c in SECTIONS],
 }
 project["next_id"] = next_id
-env = {"format": "device-studio-project", "schema_version": 1, "saved_with": "tools/art/demo_song.py", "project": project}
+env = {"format": "wav0-studio-project", "schema_version": 1, "saved_with": "tools/art/demo_song.py", "project": project}
 (out / "project.json").write_text(json.dumps(env, indent=2))
 print(f"wrote {out} ({TOTAL_BARS} bars, {len(tracks)} tracks)")

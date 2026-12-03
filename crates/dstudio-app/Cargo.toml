@@ -1,13 +1,13 @@
 [package]
 name = "dstudio-app"
-description = "Device desktop application (Slint shell + custom wgpu timeline)"
+description = "wav0 Studio desktop application (Slint shell + custom wgpu timeline)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish = false
 
 [[bin]]
-name = "device-studio"
+name = "wav0-studio"
 path = "src/main.rs"
 
 [dependencies]
@@ -66,6 +66,6 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 [build-dependencies]
 slint-build = "=1.18.1"
 
-# The app icon in device-studio.exe (build.rs).
+# The app icon in wav0-studio.exe (build.rs).
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3"

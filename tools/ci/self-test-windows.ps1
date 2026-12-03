@@ -1,6 +1,6 @@
 # Runs one app self-test on Windows and checks its result (CI and release builds, under WARP):
 #
-#   pwsh tools/ci/self-test-windows.ps1 -Exe target\release\device-studio.exe -Name windows-part1 -Part 1
+#   pwsh tools/ci/self-test-windows.ps1 -Exe target\release\wav0-studio.exe -Name windows-part1 -Part 1
 #
 # Without -Part the whole self-test runs. The run's stdout and stderr go to selftest-<name>.txt
 # and selftest-<name>-stderr.txt (CI uploads them). It passes when the app printed

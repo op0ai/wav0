@@ -121,7 +121,7 @@ export function palettePng(width, height, indices) {
 
 // The README art is shown at 3 CSS px per texel (6 device px in the 2x renders), which
 // survives GitHub scaling the images down. The website texture is shown at 2 CSS px per
-// texel on wide screens and 1 on phones; copy it to devicedaw.github.io/assets/dither.png.
+// texel on wide screens and 1 on phones; copy it to the website's assets/dither.png.
 const TEXTURES = [
   { file: "docs/art/textures/dither.png", width: 480, height: 360, sine: true },
   { file: "docs/art/textures/dither-site.png", width: 1280, height: 720, sine: false, gain: 0.42 },
