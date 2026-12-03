@@ -1,13 +1,7 @@
 name: CI
+# wav0 Studio: runs only when started by hand, so a private staging branch spends no
+# Actions minutes on its own. Restore the upstream triggers when this moves to its public home.
 on:
-  push:
-    branches: [main]
-  pull_request:
-  # Nightly on main: catches what changes without a commit (a new stable Rust, a runner image
-  # update) and runs the full Windows self-test under WARP. A failed nightly opens (or comments
-  # on) a `ci-nightly` issue; the next passing one closes it (the scheduled-failure job).
-  schedule:
-    - cron: '23 4 * * *'
   workflow_dispatch:
 
 concurrency:

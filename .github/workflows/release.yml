@@ -35,15 +35,9 @@ name: Release
 # repository variable ALLOW_UNSIGNED_MACOS is true (then it is signed ad hoc). Pull requests
 # and manual runs, even from a tag, never reach them. The Windows packages are not signed yet.
 
+# wav0 Studio: runs only when started by hand, so a private staging branch spends no
+# Actions minutes on its own. Restore the upstream triggers when this moves to its public home.
 on:
-  push:
-    tags: ['v*.*.*']
-  pull_request:
-    paths:
-      - '.github/workflows/release.yml'
-      - 'tools/release/**'
-      - 'tools/macos-bundle.sh'
-      - 'tools/ci/self-test-windows.ps1'
   workflow_dispatch:
 
 permissions:

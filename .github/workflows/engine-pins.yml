@@ -5,9 +5,9 @@ name: Engine pins
 # keeps one issue, "Engine third-party pins need attention", up to date: it is
 # opened or updated while a pin is behind or a pinned tag moved, and closed
 # when everything is current again.
+# wav0 Studio: runs only when started by hand, so a private staging branch spends no
+# Actions minutes on its own. Restore the upstream triggers when this moves to its public home.
 on:
-  schedule:
-    - cron: '41 5 * * 1'
   workflow_dispatch:
 
 permissions:

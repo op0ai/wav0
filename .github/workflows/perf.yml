@@ -29,22 +29,10 @@ name: Performance
 # comparisons when nothing they measure changed (a skipped job counts as passed). Pushes to
 # main keep their path filter.
 
+# wav0 Studio: runs only when started by hand, so a private staging branch spends no
+# Actions minutes on its own. Restore the upstream triggers when this moves to its public home.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
-  push:
-    branches: [main]
-    paths:
-      - 'engine/**'
-      - 'crates/dstudio-core/**'
-      - 'Cargo.lock'
-      - 'tools/perf/**'
-      - '.github/workflows/perf.yml'
   workflow_dispatch:
-    inputs:
-      base:
-        description: 'Commit, branch or tag to compare against'
-        default: 'origin/main'
 
 permissions:
   contents: read
