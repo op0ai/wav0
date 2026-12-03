@@ -7,9 +7,9 @@
 
 use std::path::{Component, Path, PathBuf};
 
-/// The system temp folder's `Device Studio` (sound previews; takes and renders of older versions).
+/// The system temp folder's `wav0 Studio` (sound previews; takes and renders of older versions).
 pub fn temp_root() -> PathBuf {
-    std::env::temp_dir().join("Device Studio")
+    std::env::temp_dir().join("wav0 Studio")
 }
 
 /// Where a normal session puts takes and renders made before the first save:
@@ -132,7 +132,7 @@ mod tests {
     fn save_brings_takes_renders_and_previews_into_the_project() {
         let base = std::env::temp_dir().join(format!("dstudio-unsaved-media-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let root = base.join("Device Studio");
+        let root = base.join("wav0 Studio");
         let take = root.join("Unsaved recordings").join("Audio 1 take 1.wav");
         let render = root.join("Unsaved renders").join("bounce").join("Synth.wav");
         let preview = root.join("Sound previews").join("0123.wav");
@@ -186,7 +186,7 @@ mod tests {
     fn adopt_rejects_parent_traversal_paths() {
         let base = std::env::temp_dir().join(format!("dstudio-unsaved-traversal-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let root = base.join("Device Studio");
+        let root = base.join("wav0 Studio");
         std::fs::create_dir_all(root.join("Unsaved recordings")).unwrap();
         std::fs::create_dir_all(root.join("Other")).unwrap();
         let secret1 = base.join("secret1.txt");
@@ -212,7 +212,7 @@ mod tests {
     fn adopt_rejects_symlinks_pointing_outside_root() {
         let base = std::env::temp_dir().join(format!("dstudio-unsaved-symlink-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let root = base.join("Device Studio");
+        let root = base.join("wav0 Studio");
         let takes = root.join("Unsaved recordings");
         let previews = root.join("Sound previews");
         std::fs::create_dir_all(&takes).unwrap();

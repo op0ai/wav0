@@ -107,7 +107,7 @@ pub fn describe(job: ListenJob) -> Result<String, String> {
         OfflineError::Cancelled => "cancelled".to_string(),
         OfflineError::Failed(e) => e,
     })?;
-    let mut text = format!("Device listened to {}. {}", job.what, listen::analyze(&samples, rate).text());
+    let mut text = format!("wav0 Studio listened to {}. {}", job.what, listen::analyze(&samples, rate).text());
     if job.plugins_left_out {
         text.push_str(" (Third-party plugins were left out of this measurement.)");
     }

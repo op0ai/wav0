@@ -1,12 +1,12 @@
-// POST /api/feedback: files a bug report or feedback from Device Studio (or the website)
+// POST /api/feedback: files a bug report or feedback from wav0 Studio (or the website)
 // as a GitHub issue. Configuration (Vercel project environment variables):
 //   GITHUB_TOKEN    fine-grained token with Issues: read and write on FEEDBACK_REPO only
-//   FEEDBACK_REPO   owner/name of the repository the issues go to (e.g. devicedaw/feedback)
+//   FEEDBACK_REPO   owner/name of the repository the issues go to (e.g. op0ai/wav0-feedback)
 //   INCLUDE_EMAIL   "false" leaves reporter emails out of the issue (use for a public repo)
 import { LIMITS, RateLimiter, body, labels, title, validate } from "../lib/report.mjs";
 
 const limiter = new RateLimiter();
-const ALLOWED_ORIGINS = new Set(["https://devicedaw.github.io"]);
+const ALLOWED_ORIGINS = new Set(["https://wav0.app"]);
 
 function cors(req, res) {
   const origin = req.headers.origin;

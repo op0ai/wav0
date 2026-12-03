@@ -4307,7 +4307,7 @@ fn steps() -> Vec<Step> {
             "the turn carried a measurement of the selected clip (loudness, key, tempo)",
             Box::new(|c, _| {
                 let heard = c.provider.fixture_heard().unwrap_or_default();
-                (c.assistant.busy.is_none() && heard.starts_with("Device listened to the selected clip") && heard.contains("dBFS"))
+                (c.assistant.busy.is_none() && heard.starts_with("wav0 Studio listened to the selected clip") && heard.contains("dBFS"))
                     .then_some(())
                     .ok_or(format!("busy {} heard {heard:?}", c.assistant.busy.is_some()))
             }),
@@ -11716,7 +11716,7 @@ fn menu_bar_steps() -> Vec<Step> {
             "menu: the updates dialog is open and says this version is the latest",
             Box::new(|_, a| {
                 let s = a.global::<Studio>();
-                let want = format!("You're running Device v{}, the latest version.", env!("CARGO_PKG_VERSION"));
+                let want = format!("You're running wav0 Studio v{}, the latest version.", env!("CARGO_PKG_VERSION"));
                 (s.get_updates_open() && s.get_updates_text() == want.as_str() && !s.get_updates_download()).then_some(()).ok_or(format!(
                     "open {} text {:?}",
                     s.get_updates_open(),

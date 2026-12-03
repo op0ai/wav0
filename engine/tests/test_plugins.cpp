@@ -999,7 +999,7 @@ TEST_CASE(plugin_editor_window_win32_open_resize_close) {
     REQUIRE(se_plugin_editor_open(e, 20) == SE_OK);
     pump_messages();
     CHECK(se_plugin_editor_is_open(e, 20) == 1);
-    HWND w = FindWindowW(L"DeviceStudioPluginEditor", nullptr);
+    HWND w = FindWindowW(L"Wav0StudioPluginEditor", nullptr);
     REQUIRE(w != nullptr);
     RECT rc{};
     GetClientRect(w, &rc);
@@ -1008,7 +1008,7 @@ TEST_CASE(plugin_editor_window_win32_open_resize_close) {
     CHECK(FindWindowExW(w, nullptr, L"STATIC", nullptr) != nullptr); // the plugin's child window
     // Opening again brings the same window to the front.
     CHECK(se_plugin_editor_open(e, 20) == SE_OK);
-    CHECK(FindWindowW(L"DeviceStudioPluginEditor", nullptr) == w);
+    CHECK(FindWindowW(L"Wav0StudioPluginEditor", nullptr) == w);
     // The close box: WM_CLOSE through the message loop.
     PostMessageW(w, WM_CLOSE, 0, 0);
     pump_messages();
@@ -1019,7 +1019,7 @@ TEST_CASE(plugin_editor_window_win32_open_resize_close) {
     CHECK(se_plugin_editor_is_open(e, 20) == 1);
     REQUIRE(se_plugin_editor_close(e, 20) == SE_OK);
     CHECK(se_plugin_editor_is_open(e, 20) == 0);
-    CHECK(FindWindowW(L"DeviceStudioPluginEditor", nullptr) == nullptr);
+    CHECK(FindWindowW(L"Wav0StudioPluginEditor", nullptr) == nullptr);
     // Retiring the device with an open editor closes it.
     REQUIRE(se_plugin_editor_open(e, 20) == SE_OK);
     Session5 empty;
@@ -1027,7 +1027,7 @@ TEST_CASE(plugin_editor_window_win32_open_resize_close) {
     REQUIRE(empty.publish(e) == SE_OK);
     REQUIRE(se_plugin_idle(e) == SE_OK);
     pump_messages();
-    CHECK(FindWindowW(L"DeviceStudioPluginEditor", nullptr) == nullptr);
+    CHECK(FindWindowW(L"Wav0StudioPluginEditor", nullptr) == nullptr);
 }
 #else
 TEST_CASE(plugin_editor_window_win32_open_resize_close) {
@@ -1055,7 +1055,7 @@ struct XView {
     ~XView() {
         if (d != nullptr) XCloseDisplay(d);
     }
-    // Top-level windows whose WM_CLASS class is DeviceStudioPluginEditor.
+    // Top-level windows whose WM_CLASS class is Wav0StudioPluginEditor.
     std::vector<Window> editors() const {
         XSync(d, False);
         std::vector<Window> out;
@@ -1065,7 +1065,7 @@ struct XView {
         for (unsigned i = 0; i < n; ++i) {
             XClassHint h{};
             if (XGetClassHint(d, kids[i], &h) != 0) {
-                if (h.res_class != nullptr && std::string(h.res_class) == "DeviceStudioPluginEditor") out.push_back(kids[i]);
+                if (h.res_class != nullptr && std::string(h.res_class) == "Wav0StudioPluginEditor") out.push_back(kids[i]);
                 if (h.res_name != nullptr) XFree(h.res_name);
                 if (h.res_class != nullptr) XFree(h.res_class);
             }

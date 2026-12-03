@@ -152,7 +152,7 @@ pub fn system_prompt(mode: Mode) -> String {
         }
     };
     format!(
-        "You are the assistant inside Device, a desktop digital audio workstation (DAW). The window has a header with a \
+        "You are the assistant inside wav0 Studio, a desktop digital audio workstation (DAW). The window has a header with a \
          transport bar (play, loop, bar/time readouts, BPM, key, time signature, metronome, master volume), a sound browser on the \
          left, a timeline with track headers (mute, solo, arm, pan knob, volume slider) and lanes holding audio clips, a master row, \
          and a bottom panel with the track inspector and devices, which can switch to a mixer. Time positions are in ticks (960 per \
@@ -174,7 +174,7 @@ fn user_content(req: &Request) -> String {
     s.push_str("\n\nCurrent selection: ");
     s.push_str(req.selection.as_deref().unwrap_or("nothing selected"));
     if let Some(a) = &req.audio {
-        s.push_str("\n\nWhat it sounds like (measured by Device, not heard by you): ");
+        s.push_str("\n\nWhat it sounds like (measured by wav0 Studio, not heard by you): ");
         s.push_str(a);
     }
     s.push_str("\n\nRequest: ");

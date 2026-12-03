@@ -81,12 +81,12 @@ pub fn adopt_items() {
 pub fn adopt_items() {}
 
 /// Outside its bundle (cargo run) the app has no Info.plist icon, so the Dock would show a
-/// generic one: give it the app icon. Inside Device.app the bundle's icon is used as is.
+/// generic one: give it the app icon. Inside "wav0 Studio.app" the bundle's icon is used as is.
 #[cfg(target_os = "macos")]
 pub fn set_dock_icon() {
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
-    const PNG: &[u8] = include_bytes!("../icons/device-macos-512.png");
+    const PNG: &[u8] = include_bytes!("../icons/wav0-macos-512.png");
     // SAFETY: called on the main thread once the NSApplication exists; plain AppKit calls.
     unsafe {
         let bundle: *mut AnyObject = msg_send![class!(NSBundle), mainBundle];

@@ -127,7 +127,7 @@ bool load_xlib(std::string& err) {
 #define XStoreName g_xlib.XStoreName
 #define XSync g_xlib.XSync
 
-constexpr const char* kWindowClass = "DeviceStudioPluginEditor";
+constexpr const char* kWindowClass = "Wav0StudioPluginEditor";
 
 class X11Editor;
 
@@ -262,7 +262,7 @@ protected:
         XChangeProperty(d, win_, xh.net_wm_name, xh.utf8, 8, PropModeReplace,
                         reinterpret_cast<const unsigned char*>(name.data()), static_cast<int>(name.size()));
         XClassHint cls{};
-        std::string res_name = "device-studio", res_class = kWindowClass;
+        std::string res_name = "wav0-studio", res_class = kWindowClass;
         cls.res_name = res_name.data();
         cls.res_class = res_class.data();
         XSetClassHint(d, win_, &cls);

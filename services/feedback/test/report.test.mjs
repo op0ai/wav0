@@ -50,14 +50,14 @@ test("rate limiter allows a burst of five per window", () => {
 test("crash reports from the app are accepted, titled and labelled as crashes", () => {
   const v = validate({
     kind: "crash",
-    message: "Device crashed: index out of bounds",
+    message: "wav0 Studio crashed: index out of bounds",
     email: "",
     version: "0.2.0",
-    system: "Device 0.2.0\nmacOS 15.1 (aarch64)",
+    system: "wav0 Studio 0.2.0\nmacOS 15.1 (aarch64)",
     log: "src/main.rs:1:1\n\n0: device_studio::main",
   });
   assert.equal(v.ok, true);
-  assert.equal(title(v.report), "[Crash] Device crashed: index out of bounds");
+  assert.equal(title(v.report), "[Crash] wav0 Studio crashed: index out of bounds");
   assert.deepEqual(labels(v.report), ["crash", "from-app"]);
   assert.ok(body(v.report).includes("**Type:** Crash"));
   assert.ok(body(v.report).includes("_Sent by the app after a crash._"));

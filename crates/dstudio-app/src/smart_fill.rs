@@ -1,6 +1,6 @@
 //! Smart Fill (spec 021): the timeline header's Smart Fill pill switches a mode in which dragging
 //! over empty lane space marks a time range on one track and opens the Smart Fill box under it.
-//! Create fills the range with a MIDI clip from Device's pattern library (or asks the assistant,
+//! Create fills the range with a MIDI clip from wav0 Studio's pattern library (or asks the assistant,
 //! when a part is described); Record records into the range with the typing, count-in and loop
 //! switches. The mode, the range and the box are view state; only Create and Record edit.
 

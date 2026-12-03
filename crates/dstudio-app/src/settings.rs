@@ -20,7 +20,7 @@ use dstudio_engine::AssetInfo;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// Account and Usage pages are hidden: they need an online service Device doesn't have (roadmap Q3).
+/// Account and Usage pages are hidden: they need an online service wav0 Studio doesn't have (roadmap Q3).
 pub const PAGES: [&str; 7] = ["General", "Audio", "MIDI", "Plugins", "Shortcuts", "Downloads", "Privacy"];
 pub const AUDIO_PAGE: usize = 1;
 pub const PLUGINS_PAGE: usize = 3;
@@ -243,7 +243,7 @@ impl Controller {
     /// Settings › General switches, in page order: 0 Always load last session, 1 Auto-show
     /// third-party effect windows, 2 Auto-show built-in effect windows, 3 Keep plugin windows
     /// on top, 4 Sections move clips, 5 Check for updates at launch, 6 Let AI apps control
-    /// Device (starts or stops the MCP server), 7 Let the assistant listen to audio. Saved at once.
+    /// wav0 Studio (starts or stops the MCP server), 7 Let the assistant listen to audio. Saved at once.
     pub fn general_toggle(&mut self, i: i32) {
         let g = &mut self.settings.prefs.general;
         let flag = match i {

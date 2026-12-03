@@ -148,7 +148,7 @@ fn fetch_to(url: &str, sha256: &str, bytes: u64, part: &Path, progress: &AtomicU
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_body(Some(Duration::from_secs(60)))
         .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
-        .user_agent(format!("Device/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("wav0-Studio/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let resp = agent.get(url).call().map_err(|_| "Couldn't connect. Check your internet connection and try again.".to_string())?;

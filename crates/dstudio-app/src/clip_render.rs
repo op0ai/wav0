@@ -18,7 +18,7 @@
 //! read or loaded fails the render before anything is written.
 //!
 //! Files go to `<project>/media/joined` (Consolidate) and `<project>/media/bounce` (Bounce) once
-//! the project is saved, else to `<temp>/Device Studio/Unsaved renders/`; like unsaved
+//! the project is saved, else to `<temp>/wav0 Studio/Unsaved renders/`; like unsaved
 //! recordings they move into the project when it is saved (src/unsaved_media.rs). A file only appears once its
 //! render finished; a cancelled or failed render leaves no file (an Export is written beside its
 //! destination as `<name>.part` and renamed, so an existing file is replaced only by a whole one).

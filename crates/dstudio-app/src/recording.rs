@@ -11,7 +11,7 @@
 //! status message.
 //!
 //! Where takes are written (`Controller::recording_dir`): `<project dir>/media/`
-//! when the project has been saved, else `<system temp dir>/Device Studio/Unsaved
+//! when the project has been saved, else `<system temp dir>/wav0 Studio/Unsaved
 //! recordings/`, which the system may purge: Save moves those takes into
 //! `<project>/media/` (src/unsaved_media.rs).
 

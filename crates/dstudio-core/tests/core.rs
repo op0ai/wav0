@@ -245,7 +245,7 @@ fn load_rejects_newer_schema_and_foreign_files() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("project.json"),
-        r#"{"format":"device-studio-project","schema_version":99,"saved_with":"x","project":{}}"#,
+        r#"{"format":"wav0-studio-project","schema_version":99,"saved_with":"x","project":{}}"#,
     )
     .unwrap();
     assert!(matches!(persist::load(dir.path()), Err(persist::PersistError::TooNew { .. })));

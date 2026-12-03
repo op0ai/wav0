@@ -34,7 +34,7 @@ pub const ENTRIES: &[Entry] = &[
         0,
         "Check for updates at launch",
         &["updates", "new version", "release", "startup", "internet"],
-        "Asks GitHub once at launch whether a newer upstream Device release is out, sending only the version you run.",
+        "Asks GitHub once at launch whether a newer wav0 Studio release is out, sending only the version you run.",
     ),
     e(
         0,

@@ -15,7 +15,10 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use thiserror::Error;
 
-pub const FORMAT: &str = "device-studio-project";
+pub const FORMAT: &str = "wav0-studio-project";
+/// The format identifier projects carried before the app was renamed to wav0 Studio. Such projects
+/// still open; saving writes [FORMAT].
+pub const LEGACY_FORMAT: &str = "device-studio-project";
 /// The newest schema this build reads. Version 2 adds tempo changes (spec 015); a project without
 /// them is still written as version 1 ([schema_version_for]), so builds before 2 keep opening it,
 /// and refuse (never misread) one that has them.
@@ -30,7 +33,7 @@ pub enum PersistError {
     #[error("malformed project file: {0}")]
     Format(#[from] serde_json::Error),
     #[error(
-        "not a Device project (format = {0:?}); a project saved before the app was renamed has to be opened in an earlier build and saved again with Save As under a .dsproj name"
+        "not a wav0 Studio project (format = {0:?}); a project saved before the app was renamed has to be opened in an earlier build and saved again with Save As under a .dsproj name"
     )]
     WrongFormat(String),
     #[error("project schema {found} is newer than supported {supported}")]
@@ -96,7 +99,7 @@ pub fn load(dir: &Path) -> Result<Loaded, PersistError> {
     let path = dir.join(PROJECT_FILE);
     let bytes = fs::read(&path).map_err(io(&path))?;
     let env: Envelope = serde_json::from_slice(&bytes)?;
-    if env.format != FORMAT {
+    if env.format != FORMAT && env.format != LEGACY_FORMAT {
         return Err(PersistError::WrongFormat(env.format));
     }
     if env.schema_version > SCHEMA_VERSION {

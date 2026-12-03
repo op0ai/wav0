@@ -36,7 +36,7 @@ namespace dstudio {
 namespace {
 
 // Window class shared by every editor window.
-constexpr wchar_t kWindowClass[] = L"DeviceStudioPluginEditor";
+constexpr wchar_t kWindowClass[] = L"Wav0StudioPluginEditor";
 
 // Base of the Win32 editor windows: owns the top-level window and routes
 // its close and resize messages to the plugin-specific subclass.

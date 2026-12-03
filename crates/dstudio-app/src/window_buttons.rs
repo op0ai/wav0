@@ -3,7 +3,7 @@
 //! The window has a transparent, full-size titlebar, so AppKit draws its standard
 //! buttons over the header. Left alone, AppKit puts them 9 pt from the window's
 //! top-left corner, tight against the edge and above the header's title row.
-//! Device Studio centres them on the title row instead: the close button's centre
+//! wav0 Studio centres them on the title row instead: the close button's centre
 //! sits 24 pt in from the left and top edges at 100 % interface zoom, and the
 //! inset follows the zoom like the rest of the header.
 //!

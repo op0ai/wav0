@@ -1,6 +1,6 @@
 [package]
 name = "dstudio-core"
-description = "Device application core: project model, edit commands, undo/redo, persistence"
+description = "wav0 Studio application core: project model, edit commands, undo/redo, persistence"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

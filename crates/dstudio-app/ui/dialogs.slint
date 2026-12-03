@@ -361,7 +361,7 @@ component FormField inherits Rectangle {
     }
 }
 
-// "Allow <app> to change your projects?" the first time an AI app calls Device over MCP
+// "Allow <app> to change your projects?" the first time an AI app calls wav0 Studio over MCP
 // (spec 023, src/mcp.rs). The same alert modal as Change project key; Allow is primary.
 export component McpAskModal inherits Rectangle {
     width: 340px; height: 132.6px;
@@ -447,7 +447,7 @@ export component FeedbackModal inherits Rectangle {
     }
     Text {
         x: root.pad; y: root.height - 17px - 27.2px; width: 170px; height: 27.2px; wrap: word-wrap;
-        text: "Sent to the Device team. Your email is never shown publicly.";
+        text: "Sent to the wav0 team. Your email is never shown publicly.";
         color: DialogTokens.label; font-size: 8.5px; font-weight: 500; letter-spacing: -0.17px; vertical-alignment: center;
     }
     send := PillButton {

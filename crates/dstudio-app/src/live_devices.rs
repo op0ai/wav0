@@ -148,7 +148,7 @@ fn compressor(d: &Device, def: &DeviceDef) -> Result<LiveDevice, String> {
 
 fn utility(d: &Device, def: &DeviceDef) -> Result<LiveDevice, String> {
     let on = |id: &str| val(d, def, id) > 0.5;
-    // Device's order is Stereo, Left, Right, Swap; Live's Left, Stereo, Right, Swap.
+    // wav0 Studio's order is Stereo, Left, Right, Swap; Live's Left, Stereo, Right, Swap.
     let channel = match val(d, def, "channel_mode").round() as i32 {
         1 => 0.0,
         2 => 2.0,

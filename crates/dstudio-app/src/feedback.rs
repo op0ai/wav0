@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use crate::controller::{Controller, JobResult};
 
 /// Where reports go. `DSTUDIO_FEEDBACK_URL` overrides it (tests and local runs of the service).
-/// wav0 Studio: empty, so no report goes to upstream Device's service; set this once wav0 has
+/// wav0 Studio: empty, so no report goes to the upstream project's service; set this once wav0 has
 /// its own feedback endpoint.
 pub const DEFAULT_URL: &str = "";
 /// Status-line messages kept for a bug report's "recent activity".
@@ -198,7 +198,7 @@ impl Controller {
         let buffer = if a.buffer_size > 0 { a.buffer_size } else { st.buffer_size };
         let audio =
             if st.running { format!("{output}, {} Hz, {buffer} samples", rate.round() as i64) } else { format!("{output}, not running") };
-        let system = format!("Device {}\n{} ({})\nAudio: {audio}", env!("CARGO_PKG_VERSION"), os_version(), std::env::consts::ARCH);
+        let system = format!("wav0 Studio {}\n{} ({})\nAudio: {audio}", env!("CARGO_PKG_VERSION"), os_version(), std::env::consts::ARCH);
         let log = self.feedback.recent.iter().cloned().collect::<Vec<_>>().join("\n");
         (system, log)
     }
@@ -288,12 +288,12 @@ mod tests {
 
     #[test]
     fn payload_matches_the_service_fields() {
-        let p = payload(Kind::Bug, " Crash \n", " me@example.com ", Some(("Device 1", "Saved")));
+        let p = payload(Kind::Bug, " Crash \n", " me@example.com ", Some(("wav0 Studio 1", "Saved")));
         assert_eq!(p["kind"], "bug");
         assert_eq!(p["message"], "Crash");
         assert_eq!(p["email"], "me@example.com");
         assert_eq!(p["version"], env!("CARGO_PKG_VERSION"));
-        assert_eq!(p["system"], "Device 1");
+        assert_eq!(p["system"], "wav0 Studio 1");
         assert_eq!(p["log"], "Saved");
         // Without system info nothing about the machine is sent.
         let p = payload(Kind::Feedback, "Nice", "", None);

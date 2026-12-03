@@ -8,7 +8,7 @@
 //!
 //! The launch check reuses the last answer for 12 hours (`update-check.json` next to the
 //! preferences), so quick restarts don't ask GitHub again. Nothing personal is sent: the request
-//! carries `User-Agent: Device/<version>` and GitHub's API headers, nothing else.
+//! carries `User-Agent: wav0-Studio/<version>` and GitHub's API headers, nothing else.
 
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
@@ -238,7 +238,7 @@ pub fn fetch_latest(url: &str) -> Result<Option<Release>, String> {
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_global(Some(Duration::from_secs(20)))
-        .user_agent(format!("Device/{CURRENT}"))
+        .user_agent(format!("wav0-Studio/{CURRENT}"))
         .build()
         .into();
     let mut resp = agent
@@ -348,7 +348,7 @@ pub struct Updates {
 pub fn sample_release() -> Release {
     let v = Version::parse(CURRENT).map_or_else(|| "99.0.0".into(), |v| format!("{}.{}.0", v.core[0], v.core[1] + 1));
     Release {
-        page: format!("https://github.com/devicedaw/device/releases/tag/v{v}"),
+        page: format!("https://github.com/op0ai/wav0/releases/tag/v{v}"),
         version: v,
         notes: vec![
             "Options › Check for Updates… looks for a newer release, and the title bar shows when there is one.".into(),
@@ -449,7 +449,7 @@ impl Controller {
     pub(crate) fn push_updates(&self, s: &crate::Studio) {
         let (text, notes, more, download) = match &self.updates.state {
             State::Idle | State::Checking => ("Checking for updates…".to_string(), Vec::new(), String::new(), false),
-            State::UpToDate => (format!("You're running Device v{CURRENT}, the latest version."), Vec::new(), String::new(), false),
+            State::UpToDate => (format!("You're running wav0 Studio v{CURRENT}, the latest version."), Vec::new(), String::new(), false),
             State::Failed(e) => (e.clone(), Vec::new(), String::new(), false),
             State::Available(r) => (
                 format!("wav0 Studio {} is available. You're running v{CURRENT}.", r.version),
@@ -502,12 +502,12 @@ mod tests {
         assert!(!is_newer("0.3.0-", "0.2.0"));
     }
 
-    const NOTES: &str = "### Added\r\n\r\n- Linux: Device now plays without PipeWire. When no sound server runs, it goes straight\r\n  through ALSA.\r\n- **Chains** can be saved; see [the guide](https://example.com/g) and `Chains ›`.\r\n\r\n### Fixed\r\n\r\n- A fix whose text is long enough that it has to be shortened for the dialog because it goes on and on without a full stop anywhere\r\n- Another fix.\r\n\r\n\r\n## What's Changed\r\n* A pull request by someone in https://github.com/devicedaw/device/pull/1\r\n";
+    const NOTES: &str = "### Added\r\n\r\n- Linux: wav0 Studio now plays without PipeWire. When no sound server runs, it goes straight\r\n  through ALSA.\r\n- **Chains** can be saved; see [the guide](https://example.com/g) and `Chains ›`.\r\n\r\n### Fixed\r\n\r\n- A fix whose text is long enough that it has to be shortened for the dialog because it goes on and on without a full stop anywhere\r\n- Another fix.\r\n\r\n\r\n## What's Changed\r\n* A pull request by someone in https://github.com/op0ai/wav0/pull/1\r\n";
 
     fn release_json(tag: &str, prerelease: bool) -> String {
         serde_json::json!({
             "tag_name": tag,
-            "html_url": format!("https://github.com/devicedaw/device/releases/tag/{tag}"),
+            "html_url": format!("https://github.com/op0ai/wav0/releases/tag/{tag}"),
             "draft": false,
             "prerelease": prerelease,
             "body": NOTES,
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn notes_are_summarised_from_the_changelog_section() {
         let (lines, more) = notes_summary(NOTES);
-        assert_eq!(lines[0], "Linux: Device now plays without PipeWire.");
+        assert_eq!(lines[0], "Linux: wav0 Studio now plays without PipeWire.");
         assert_eq!(lines[1], "Chains can be saved; see the guide and Chains ›.");
         assert!(lines[2].ends_with('…') && lines[2].chars().count() <= NOTE_CHARS + 1, "{}", lines[2]);
         assert_eq!(more, 1, "GitHub's pull request list is not counted");
@@ -529,7 +529,7 @@ mod tests {
     fn releases_and_prereleases() {
         let r = parse_release(&release_json("v0.3.0", false)).unwrap().unwrap();
         assert_eq!(r.version, "0.3.0");
-        assert_eq!(r.page, "https://github.com/devicedaw/device/releases/tag/v0.3.0");
+        assert_eq!(r.page, "https://github.com/op0ai/wav0/releases/tag/v0.3.0");
         assert_eq!((r.notes.len(), r.more), (3, 1));
         // Pre-releases are never offered, flagged or only tagged as one.
         assert_eq!(parse_release(&release_json("v0.3.0", true)), Ok(None));
@@ -584,7 +584,7 @@ mod tests {
         assert!(is_newer(&r.version, CURRENT));
         // What GitHub sees: a generic agent with the version, the API headers, nothing else.
         let head = seen.lock().unwrap()[0].to_ascii_lowercase();
-        assert!(head.contains(&format!("user-agent: device/{CURRENT}\r\n")), "{head}");
+        assert!(head.contains(&format!("user-agent: wav0-studio/{CURRENT}\r\n")), "{head}");
         assert!(head.contains("accept: application/vnd.github+json"), "{head}");
         let names: Vec<&str> = head.lines().skip(1).filter_map(|l| l.split_once(':').map(|(n, _)| n.trim())).collect();
         for n in &names {

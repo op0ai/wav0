@@ -211,8 +211,8 @@ bool scan_clap_bundle(const std::string& path, std::vector<ScannedPlugin>& out, 
     }
     clap_host_t host{};
     host.clap_version = CLAP_VERSION;
-    host.name = "Device scanner";
-    host.vendor = "Device";
+    host.name = "wav0 Studio scanner";
+    host.vendor = "wav0";
     host.url = "";
     host.version = "0.5.0";
     host.get_extension = [](const clap_host*, const char*) -> const void* { return nullptr; };

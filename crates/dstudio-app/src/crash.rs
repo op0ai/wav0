@@ -161,10 +161,10 @@ pub fn payload(record: &CrashRecord, os: &str, home: Option<&str>, user: Option<
     }
     json!({
         "kind": "crash",
-        "message": cut(&format!("Device crashed: {first}\n\n{}", clean(&record.message)), MESSAGE_MAX),
+        "message": cut(&format!("wav0 Studio crashed: {first}\n\n{}", clean(&record.message)), MESSAGE_MAX),
         "email": "",
         "version": record.version,
-        "system": format!("Device {}\n{os} ({})", record.version, record.arch),
+        "system": format!("wav0 Studio {}\n{os} ({})", record.version, record.arch),
         "log": log.trim(),
     })
 }
@@ -325,7 +325,7 @@ mod tests {
             arch: "aarch64".into(),
             message: "failed to open /Users/sam/Music/My Song.dsproj (thread main)".into(),
             location: "crates/dstudio-app/src/files.rs:10:5".into(),
-            backtrace: "0: device_studio::files::open\n   at /Users/runner/work/device/src/files.rs:10:5\n1: std::rt\n   at /home/sam/.cargo/registry/x.rs:1".into(),
+            backtrace: "0: wav0_studio::files::open\n   at /Users/runner/work/wav0/src/files.rs:10:5\n1: std::rt\n   at /home/sam/.cargo/registry/x.rs:1".into(),
         }
     }
 
@@ -333,7 +333,7 @@ mod tests {
     fn home_paths_and_the_user_name_are_removed() {
         let s = scrub("/Users/sam/Music/a.wav by sam, not sammy, in C:\\Users\\Sam\\x and /home/kim/y", Some("/Users/sam"), Some("sam"));
         assert_eq!(s, "~/Music/a.wav by <user>, not sammy, in ~\\x and ~/y");
-        assert_eq!(scrub("device studio", Some("/"), Some("dev")), "device studio", "a short name inside a word stays");
+        assert_eq!(scrub("development studio", Some("/"), Some("dev")), "development studio", "a short name inside a word stays");
     }
 
     #[test]
@@ -354,11 +354,11 @@ mod tests {
         assert_eq!(p["kind"], "crash");
         assert_eq!(p["email"], "");
         assert_eq!(p["version"], "0.2.0");
-        assert_eq!(p["system"], "Device 0.2.0\nmacOS 15.1 (aarch64)");
+        assert_eq!(p["system"], "wav0 Studio 0.2.0\nmacOS 15.1 (aarch64)");
         let message = p["message"].as_str().unwrap();
-        assert!(message.starts_with("Device crashed: failed to open ~/Music/My Song.dsproj (thread main)"), "{message}");
+        assert!(message.starts_with("wav0 Studio crashed: failed to open ~/Music/My Song.dsproj (thread main)"), "{message}");
         let all = p.to_string();
         assert!(!all.contains("sam") && !all.contains("runner"), "{all}");
-        assert!(p["log"].as_str().unwrap().starts_with("crates/dstudio-app/src/files.rs:10:5\n\n0: device_studio::files::open"));
+        assert!(p["log"].as_str().unwrap().starts_with("crates/dstudio-app/src/files.rs:10:5\n\n0: wav0_studio::files::open"));
     }
 }

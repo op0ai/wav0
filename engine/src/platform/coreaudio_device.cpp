@@ -510,14 +510,14 @@ private:
     int32_t create_aggregate(AudioDeviceID out, AudioDeviceID in, std::string& err) {
         use_hal_notification_thread();
         static std::atomic<unsigned> counter{0};
-        const std::string uid = "com.devicestudio.engine.duplex." + std::to_string(getpid()) + "." +
+        const std::string uid = "app.wav0.studio.engine.duplex." + std::to_string(getpid()) + "." +
                                 std::to_string(counter.fetch_add(1));
         const std::string out_uid = device_uid(out);
         const std::string in_uid = device_uid(in);
 
         CFMutableDictionaryRef desc = new_dict();
         dict_set_str(desc, CFSTR(kAudioAggregateDeviceUIDKey), uid);
-        dict_set_str(desc, CFSTR(kAudioAggregateDeviceNameKey), "Device Duplex");
+        dict_set_str(desc, CFSTR(kAudioAggregateDeviceNameKey), "wav0 Studio Duplex");
         dict_set_int(desc, CFSTR(kAudioAggregateDeviceIsPrivateKey), 1);
         dict_set_int(desc, CFSTR(kAudioAggregateDeviceIsStackedKey), 0);
         CFMutableArrayRef subs = CFArrayCreateMutable(nullptr, 0, &kCFTypeArrayCallBacks);

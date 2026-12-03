@@ -887,7 +887,7 @@ impl Controller {
         let bytes = live_set::gzip(&xml).map_err(|e| e.to_string())?;
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
         std::fs::write(&als, bytes).map_err(|e| e.to_string())?;
-        let _ = writeln!(notes, "Exported from Device for Ableton Live 11 or later.\n");
+        let _ = writeln!(notes, "Exported from wav0 Studio for Ableton Live 11 or later.\n");
         if rendered.is_empty() {
             let _ = writeln!(notes, "No track has clips, so the set has empty tracks only.");
         } else {

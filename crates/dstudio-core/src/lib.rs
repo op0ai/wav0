@@ -1,4 +1,4 @@
-//! Device application core.
+//! wav0 Studio application core.
 //!
 //! * [`model`]: the authoritative project data model (application thread only)
 //! * [`command`]: validated, invertible, serialisable edit commands

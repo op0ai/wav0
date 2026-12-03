@@ -31,7 +31,7 @@ fn preview_path(index: usize) -> Option<PathBuf> {
         v.to_bits().hash(&mut h);
     }
     (PITCH, VELOCITY, NOTE_S.to_bits(), TAIL_S.to_bits()).hash(&mut h);
-    Some(std::env::temp_dir().join("Device Studio").join("Sound previews").join(format!("{:016x}.wav", h.finish())))
+    Some(std::env::temp_dir().join("wav0 Studio").join("Sound previews").join(format!("{:016x}.wav", h.finish())))
 }
 
 /// A project that plays factory sound `index` once: one instrument track with the Synth and

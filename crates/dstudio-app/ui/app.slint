@@ -1,4 +1,4 @@
-// Device main window.
+// wav0 Studio main window.
 //
 // Geometry is in window-relative points at 1440x820.
 // Panels are positioned absolutely; right-hand
@@ -92,7 +92,7 @@ component Header inherits Rectangle {
         rim: Tokens.raised-rim-accent;
         accessible-role: button;
         accessible-label: "Update available";
-        accessible-description: "Device \{Studio.update-version} is available";
+        accessible-description: "wav0 Studio \{Studio.update-version} is available";
         accessible-action-default => { Studio.update-pill-clicked(); }
         update-row := HorizontalLayout {
             x: 11px; width: self.preferred-width;
@@ -105,12 +105,12 @@ component Header inherits Rectangle {
     Pill { x: root.width - 220px; y: 9.45px; width: 82px; height: 22.1px; text: "Report a bug"; weight: 600; text-color: #f2f2f2; font-size: 10.2px; letter-spacing: -0.41px; clicked => { Studio.report-bug(); } }
     Pill { x: root.width - 131px; y: 9.45px; width: 118px; height: 22.1px; text: "Share your feedback"; weight: 600; text-color: #f2f2f2; font-size: 10.2px; letter-spacing: -0.41px; clicked => { Studio.feedback(); } }
 
-    // Logo: sine-wave mark + "Beta" badge.
-    Icon { x: 13px; y: 44px; width: 15px; height: 16px; d: Icons.logo; ink: #ffffff; stroke-width: 2.6px; }
+    // Logo: the wav0 mark (a waveform inside a zero) and the "wav0" wordmark.
     Rectangle {
-        x: 31px; y: 46px; width: 26px; height: 12.5px;
-        border-radius: 4px; border-width: 0.75px; border-color: #6a6b6f;
-        Text { text: "Beta"; color: #ffffff; font-size: 6.75px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+        x: 11px; y: 42px; width: 50px; height: 20px;
+        accessible-role: text; accessible-label: "wav0 Studio";
+        Icon { x: 2px; y: 2px; width: 15px; height: 16px; d: Icons.logo; ink: #ffffff; stroke-width: 1.7px; }
+        Text { x: 20px; y: 0px; height: parent.height; text: "wav0"; color: #ffffff; font-size: 12px; font-weight: 700; letter-spacing: -0.3px; vertical-alignment: center; }
     }
     // Browser toggle (shows/hides the browser panel). AX 67,39,62,25
     Rectangle {
@@ -1396,7 +1396,7 @@ export component AppWindow inherits Window {
     min-width: 960px;
     min-height: 600px;
     // Title bar and taskbar icon on Windows and Linux (macOS uses the bundle's, src/appmenu.rs).
-    icon: @image-url("../icons/device-256.png");
+    icon: @image-url("../icons/wav0-256.png");
     background: Tokens.bg-window;
     default-font-size: 9.5px;
     default-font-family: Tokens.font-ui;

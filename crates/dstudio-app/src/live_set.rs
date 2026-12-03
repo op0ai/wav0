@@ -123,8 +123,8 @@ pub struct SetNote {
 }
 
 /// Beats between the extra envelope events and warp markers written inside a tempo ramp (a
-/// sixteenth note). Device ramps are linear in BPM over beats; the extra points keep every beat
-/// within 1 ms of Device's timing whatever shape the set's envelope takes between two events.
+/// sixteenth note). wav0 Studio ramps are linear in BPM over beats; the extra points keep every beat
+/// within 1 ms of wav0 Studio's timing whatever shape the set's envelope takes between two events.
 const RAMP_STEP: f64 = 0.25;
 
 /// The tempo envelope of a song's tempo map as (beat, BPM) events: each point's tempo where it
@@ -892,7 +892,7 @@ pub fn to_xml(set: &LiveSet) -> String {
             ("MajorVersion", MAJOR_VERSION.into()),
             ("MinorVersion", MINOR_VERSION.into()),
             ("SchemaChangeCount", "3".into()),
-            ("Creator", "Device".into()),
+            ("Creator", "wav0 Studio".into()),
             ("Revision", String::new()),
         ],
     );
