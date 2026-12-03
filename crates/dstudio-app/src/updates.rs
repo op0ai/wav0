@@ -21,7 +21,7 @@ use crate::controller::{Controller, JobResult};
 /// The newest published release (GitHub leaves out drafts and pre-releases).
 /// `DSTUDIO_UPDATE_URL` overrides it (local runs against a test server); `DSTUDIO_UPDATE_URL=off`
 /// turns every check off.
-pub const LATEST_URL: &str = "https://api.github.com/repos/devicedaw/device/releases/latest";
+pub const LATEST_URL: &str = "https://api.github.com/repos/op0ai/wav0/releases/latest";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// How long a launch check reuses the last answer instead of asking GitHub.
 pub const LAUNCH_INTERVAL_SECS: u64 = 12 * 60 * 60;
@@ -441,7 +441,7 @@ impl Controller {
             open_page(&r.page)
         };
         match opened {
-            Ok(()) => self.set_status(format!("Opened the download page for Device {}", r.version), 4),
+            Ok(()) => self.set_status(format!("Opened the download page for wav0 Studio {}", r.version), 4),
             Err(e) => self.set_status(format!("Couldn't open {}: {e}", r.page), 6),
         }
     }
@@ -452,7 +452,7 @@ impl Controller {
             State::UpToDate => (format!("You're running Device v{CURRENT}, the latest version."), Vec::new(), String::new(), false),
             State::Failed(e) => (e.clone(), Vec::new(), String::new(), false),
             State::Available(r) => (
-                format!("Device {} is available. You're running v{CURRENT}.", r.version),
+                format!("wav0 Studio {} is available. You're running v{CURRENT}.", r.version),
                 r.notes.clone(),
                 match r.more {
                     0 => String::new(),

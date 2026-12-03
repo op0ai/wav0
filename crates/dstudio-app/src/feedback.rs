@@ -19,7 +19,9 @@ use serde_json::{Value, json};
 use crate::controller::{Controller, JobResult};
 
 /// Where reports go. `DSTUDIO_FEEDBACK_URL` overrides it (tests and local runs of the service).
-pub const DEFAULT_URL: &str = "https://device-feedback.vercel.app/api/feedback";
+/// wav0 Studio: empty, so no report goes to upstream Device's service; set this once wav0 has
+/// its own feedback endpoint.
+pub const DEFAULT_URL: &str = "";
 /// Status-line messages kept for a bug report's "recent activity".
 const RECENT_MAX: usize = 30;
 pub const MESSAGE_MAX: usize = 10_000;
@@ -109,6 +111,9 @@ pub fn payload(kind: Kind, message: &str, email: &str, system: Option<(&str, &st
 
 /// Posts a report. `Ok` once the service has accepted it; `Err` carries a sentence for the form.
 pub fn send(url: &str, body: &Value) -> Result<(), String> {
+    if url.trim().is_empty() {
+        return Err("This build of wav0 Studio doesn't send reports yet.".to_string());
+    }
     let agent: ureq::Agent =
         ureq::Agent::config_builder().http_status_as_error(false).timeout_global(Some(Duration::from_secs(20))).build().into();
     let mut resp = agent

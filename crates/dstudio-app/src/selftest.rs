@@ -11907,7 +11907,7 @@ fn updates_steps() -> Vec<Step> {
             Box::new(|c, a| {
                 let s = a.global::<Studio>();
                 let r = crate::updates::sample_release();
-                let want = format!("Device {} is available. You're running v{}.", r.version, env!("CARGO_PKG_VERSION"));
+                let want = format!("wav0 Studio {} is available. You're running v{}.", r.version, env!("CARGO_PKG_VERSION"));
                 (c.updates_open
                     && s.get_updates_text() == want.as_str()
                     && s.get_updates_notes().row_count() == 3
