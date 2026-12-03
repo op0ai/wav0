@@ -1,6 +1,11 @@
-# PROGRESS: Device
+# PROGRESS: wav0 Studio
 
 Living handoff document for future agent sessions. Read this first, then `docs/architecture.md`.
+
+wav0 Studio is a modified version of Device (see [NOTICE.md](NOTICE.md)). The dated entries below that predate
+the fork are Device's own log and keep the names the app had then (Device, `device-studio`, `devicedaw`); the
+app is now wav0 Studio, its executable `wav0-studio`, its repository github.com/op0ai/wav0, and its project format
+identifier `wav0-studio-project` (Device's `device-studio-project` still opens).
 
 **Keep the README current.** `README.md` is the public front page. Any change that adds, finishes or removes a
 feature, device, platform or build step, or visibly changes the screens it shows, updates the README (and
@@ -47,7 +52,7 @@ see `.github/workflows/ci.yml`). Platform status: `engine/README.md` › Platfor
 - UI rendering decision: Slint 1.18.1 + wgpu 30.0.1, offscreen texture via `Image::try_from` (ADR 0001):
   ≈0.15 ms CPU/frame for 8,192 clips at a locked 60 fps.
 
-- App (`crates/dstudio-app`, binary `device-studio`): app shell + wgpu timeline with real waveforms,
+- App (`crates/dstudio-app`, binary `wav0-studio`): app shell + wgpu timeline with real waveforms,
   wired to core/engine (transport, mixer controls, import, clip move/trim, undo/redo, save/open).
   `--self-test` 21/21;
   60 fps with ≈0.06 ms of our render CPU per frame.

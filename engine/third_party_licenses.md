@@ -25,11 +25,11 @@ Notes:
   checked out (no `base`, `vstgui4`, `tutorials`, `doc`).
 * The ASIO SDK is fetched as Steinberg's versioned zip and checked against
   its SHA-256 (it has no public repository to pin by commit). Steinberg offers
-  it under its proprietary licence or GPLv3 (since 2025-10-15); Device uses the
+  it under its proprietary licence or GPLv3 (since 2025-10-15); wav0 Studio uses the
   GPLv3 option, which can be combined with the AGPL-3.0-or-later (section 13
   of both licences), so Windows builds with ASIO are distributed under the
   AGPL with GPLv3 parts. None of the SDK is redistributed in this repository.
-  "ASIO" is a trademark of Steinberg Media Technologies GmbH; Device names
+  "ASIO" is a trademark of Steinberg Media Technologies GmbH; wav0 Studio names
   ASIO drivers in its device list and ships no ASIO logo.
 * "VST" is a trademark of Steinberg Media Technologies GmbH. The MIT license
   covers the SDK code; use of the VST logo/trademark is governed separately by
@@ -203,7 +203,7 @@ SOFTWARE.
 Steinberg ASIO SDK 2.3.4, (c) 2025 Steinberg Media Technologies GmbH. Its
 `LICENSE.txt` offers the SDK under the Steinberg ASIO License "or
 alternatively under the terms of the General Public License (GPL) Version 3";
-Device uses it under GPLv3 (<https://www.gnu.org/licenses/gpl-3.0.html>). The
+wav0 Studio uses it under GPLv3 (<https://www.gnu.org/licenses/gpl-3.0.html>). The
 SDK zip, with that `LICENSE.txt`, is unpacked into the build tree by CMake.
 
 ## App: LAME (MP3 export)
@@ -219,7 +219,7 @@ LAME's `libmp3lame` from the sources shipped in the `mp3lame-sys` crate
 | `mp3lame-sys`, `mp3lame-encoder` (Rust bindings) | https://github.com/DoumanAsh/mp3lame-encoder | 0.2.0, 0.3.0 | LGPL-3.0 |
 
 The LGPL asks that people receiving the app can relink it against a
-modified LAME. Device's complete source (AGPL-3.0-or-later) is public, so a
+modified LAME. wav0 Studio's complete source (AGPL-3.0-or-later) is public, so a
 modified LAME can be built into it with `cargo` (for example with a
 `[patch.crates-io]` entry for `mp3lame-sys`). The license texts ship in the
 crates (`COPYING` in `lame-4.0`, `LICENSE` in each crate).

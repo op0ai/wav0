@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something Device should do.
+description: Suggest something wav0 Studio should do.
 labels: [enhancement]
 body:
   - type: textarea

@@ -1,4 +1,4 @@
-# Device: architecture specification
+# wav0 Studio: architecture specification
 
 Status: milestone 1 (functional audio vertical slice). Decisions marked **ADR** have their own record in `docs/adr/`.
 

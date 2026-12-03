@@ -30,14 +30,14 @@ field is a honeypot: the request is answered with success and dropped. Responses
   in collapsed code blocks that user text cannot close.
 - Reporter emails appear only in the private issue. Set `INCLUDE_EMAIL=false` if the issues ever go to a public
   repository.
-- CORS allows only `https://devicedaw.github.io`, so the website can post too.
+- CORS allows only `https://wav0.app`, so the website can post too.
 
 ## Setup (Vercel project `device-feedback`)
 
 Environment variables (Production):
 
-- `FEEDBACK_REPO`: `devicedaw/feedback`
-- `GITHUB_TOKEN`: a fine-grained token, resource owner devicedaw, only that repository, permission Issues read and
+- `FEEDBACK_REPO`: the private repository that receives reports (for example `op0ai/wav0-feedback`)
+- `GITHUB_TOKEN`: a fine-grained token, resource owner op0ai, only that repository, permission Issues read and
   write. Rotate it there; nothing else changes.
 
 The app posts to `https://device-feedback.vercel.app/api/feedback`; set `DSTUDIO_FEEDBACK_URL` to point a build at

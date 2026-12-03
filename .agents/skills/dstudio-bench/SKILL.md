@@ -1,6 +1,6 @@
 ---
 name: dstudio-bench
-description: Measure Device's performance before and after a change - which engine, core or app benchmark covers what, how to run a fair comparison, when to add a benchmark, and how to report the numbers in a pull request. Use for any change that could affect CPU, memory, latency, frame time or load time.
+description: Measure wav0 Studio's performance before and after a change - which engine, core or app benchmark covers what, how to run a fair comparison, when to add a benchmark, and how to report the numbers in a pull request. Use for any change that could affect CPU, memory, latency, frame time or load time.
 ---
 
 # Benchmarks
@@ -21,7 +21,7 @@ the change, add one in the same pull request.
 | Offline rendering through plugins | `engine/bench/bench_offline_plugins.cpp` | `./build/dstudio_offline_plugin_bench` |
 | Plugin scan cache | `engine/bench/bench_scan_cache.cpp` | `./build/dstudio_scan_cache_bench` |
 | Snapshot and edit cost in the core | `crates/dstudio-core/benches/` (`warp`, `steps`, `library`, `clip_loop`) | `cargo bench -p dstudio-core --bench <name>` |
-| App frame time | `device-studio` options | `--frame-stats`, `--render-bench N`, `--drag-bench <what>` |
+| App frame time | `wav0-studio` options | `--frame-stats`, `--render-bench N`, `--drag-bench <what>` |
 
 Engine benchmarks run from `engine/` after a Release build (`cmake --preset default && cmake
 --build --preset default`); never quote numbers from a Debug or sanitizer build. Each file's header

@@ -1,13 +1,13 @@
 # Changelog
 
-All notable changes to Device, by release. The format follows
+All notable changes to wav0 Studio and, below its own section, to the upstream Device releases it builds on. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/) with `0.x` while Device is pre-alpha: a minor bump (0.2.0) for new
+[Semantic Versioning](https://semver.org/) with `0.x` while wav0 Studio is pre-alpha: a minor bump (0.2.0) for new
 features or anything that breaks older projects, a patch bump (0.1.1) for fixes only. Pre-releases are tagged
 `-alpha.N`, `-beta.N` or `-rc.N`. How a release is made is in [docs/building.md](docs/building.md#versions-and-releases).
 
 Add a line under **Unreleased** in the same pull request as any change a user would notice, under Added, Changed,
-Fixed or Removed. Write it for people who use Device, not for developers.
+Fixed or Removed. Write it for people who use wav0 Studio, not for developers.
 
 ## wav0 Studio
 
@@ -19,9 +19,9 @@ are Device's.
 
 - Settings › General › Assistant › **Connect hyperjam**: turns on Let AI apps control wav0 Studio, allows the
   `hyperjam` client without an "Allow?" prompt, and copies a setup snippet that starts the relay as
-  `device-studio mcp --client hyperjam`. The status line reads "hyperjam connected" once it has made a call
+  `wav0-studio mcp --client hyperjam`. The status line reads "hyperjam connected" once it has made a call
   (spec 032).
-- `device-studio mcp --client <name>` pins the client name the relay reports, whatever the MCP client says.
+- `wav0-studio mcp --client <name>` pins the client name the relay reports, whatever the MCP client says.
 - Settings › Privacy › About wav0 Studio, and the macOS About panel, say that wav0 Studio is a modified version
   of Device under the GNU AGPL v3 or later, with its source at github.com/op0ai/wav0.
 
@@ -29,8 +29,16 @@ are Device's.
 
 - The app is called wav0 Studio: window title, macOS app menu and bundle (`wav0 Studio.app`, bundle id
   `app.wav0.studio`), Linux desktop entry name, Windows installer name, start-menu entries and installer id,
-  Settings and status messages, MCP messages, and the MCP server's name (`wav0-studio`). The executable is still
-  `device-studio`.
+  Settings and status messages, MCP messages, and the MCP server's name (`wav0-studio`).
+- The executable is `wav0-studio` (`wav0-studio mcp` is the AI-apps relay, and Copy setup and Connect hyperjam
+  point at it). Release packages are named `wav0-Studio-<version>-…` (dmg, Windows installer and zip, Linux
+  tarball), the Linux desktop entry is `wav0-studio.desktop` with a matching window class, and the macOS bundle
+  runs `wav0-studio`.
+- The top-left logo is the wav0 mark and wordmark. The assistant, update check, crash and feedback text, the Ableton
+  Live set export, the audio and MIDI client names (Core Audio, PipeWire, ALSA, Core MIDI), the CLAP host name,
+  plugin editor window class and the built-in devices' vendor all say wav0 Studio or wav0.
+- Projects are saved with the `wav0-studio-project` format identifier; projects saved by Device still open.
+- Links in the app and the docs point at github.com/op0ai/wav0, apart from the credit to Device.
 - Copy setup's config now files the relay under `wav0-studio` instead of `device`.
 - Preferences, the plugin cache and the AI-apps discovery file live in their own folder ("wav0 Studio" on macOS
   and Windows, `wav0-studio` on Linux), and the assistant's API key is kept under its own keychain entry, so

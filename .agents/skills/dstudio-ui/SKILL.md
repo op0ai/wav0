@@ -1,11 +1,11 @@
 ---
 name: dstudio-ui
-description: Work on Device's interface - Slint components in crates/dstudio-app/ui, the controller and panels in crates/dstudio-app/src, wgpu surfaces, design tokens, review states rendered with --state/--screenshot, and the app self-test. Use for any visible change or UI behaviour change.
+description: Work on wav0 Studio's interface - Slint components in crates/dstudio-app/ui, the controller and panels in crates/dstudio-app/src, wgpu surfaces, design tokens, review states rendered with --state/--screenshot, and the app self-test. Use for any visible change or UI behaviour change.
 ---
 
 # The app and its interface
 
-The app (`crates/dstudio-app`, binary `device-studio`) is a Slint shell with custom wgpu surfaces
+The app (`crates/dstudio-app`, binary `wav0-studio`) is a Slint shell with custom wgpu surfaces
 for the timeline, waveforms and meters (ADR `docs/adr/0001-ui-rendering.md`). It holds no
 authoritative state: it renders from the `Document` and the engine's readouts, and every edit goes
 through `Controller::execute` with a `Command` (`dstudio-command`).

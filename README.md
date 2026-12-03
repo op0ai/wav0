@@ -1,5 +1,3 @@
-<!-- wav0 Studio: the section below is op0's; everything from "What is Device?" on is upstream's README. -->
-
 # wav0 Studio
 
 **wav0 Studio** is op0's music studio: a full desktop DAW for macOS, Windows and Linux that your
@@ -13,8 +11,8 @@ What wav0 Studio adds to Device (the full list is under "wav0 Studio" in [CHANGE
   server, lets your hyperjam edit without an "Allow?" prompt, and copies a setup snippet to paste
   into your hyperjam's MCP servers. It runs over loopback only, with the same per-install secret
   as any other AI app ([spec 032](specs/032-connect-hyperjam/README.md)).
-- Its own name, icon, bundle id (`app.wav0.studio`) and settings folder, so it installs beside Device
-  without sharing preferences.
+- Its own name, icon, executable (`wav0-studio`), bundle id (`app.wav0.studio`) and settings folder, so it
+  installs beside Device without sharing preferences.
 
 ### Build wav0 Studio
 
@@ -29,24 +27,22 @@ cargo run --release -p dstudio-app -- --demo
 tools/macos-bundle.sh            # macOS: wraps the build in "wav0 Studio.app"
 ```
 
-The executable keeps Device's name, `device-studio` (`device-studio mcp` is the relay AI apps start),
-and the crates keep their `dstudio-*` names, to keep wav0 Studio easy to rebase on Device.
+The executable is `wav0-studio` (`wav0-studio mcp` is the relay AI apps start). The crates keep their
+upstream `dstudio-*` names, to keep wav0 Studio easy to rebase.
 [docs/building.md](docs/building.md) has the details for each system.
 
 ---
 
-The rest of this README is Device's own and describes the upstream project.
+## What is wav0 Studio?
 
-## What is Device?
-
-Device is a linear, track-based music production program. You record or import audio, write parts in the piano
+wav0 Studio is a linear, track-based music production program. You record or import audio, write parts in the piano
 roll, shape sounds with the built-in instruments and effects or your own AU, VST3 and CLAP plugins, automate anything,
 and mix in the mixer. The audio engine is written in C++23 and never allocates or locks on the audio thread; the
 interface is written in Rust with Slint, and the timeline, waveforms, piano roll and meters are drawn on the GPU with
 wgpu.
 
 > [!WARNING]
-> **Device is pre-alpha.** The latest release, [0.5.0](https://github.com/devicedaw/device/releases/latest), is out to try, but features are missing and the project format may still
+> **wav0 Studio is pre-alpha.** Releases are published on [github.com/op0ai/wav0](https://github.com/op0ai/wav0/releases/latest) for trying it out, but features are missing and the project format may still
 > change. macOS is the platform it's developed and tested on every day. Windows audio has been checked on one PC's
 > built-in sound card; Linux audio has never run on a physical sound card (it runs real PipeWire and ALSA streams in CI). Keep copies of anything you care about.
 
@@ -158,9 +154,9 @@ wgpu.
   You can also talk to it: download Speech recognition once in Settings › Downloads (82 MB), then click the mic or
   press Control-Option (Ctrl-Alt on Windows and Linux) and speak. Your speech becomes text on your computer, in about
   100 languages, and goes into the message box (or straight to the assistant with Auto-send).
-- **Use your own AI app.** Turn on Settings › General › Let AI apps control Device and press Copy setup, and an AI app
+- **Use your own AI app.** Turn on Settings › General › Let AI apps control wav0 Studio and press Copy setup, and an AI app
   that supports MCP on this computer (Claude Desktop, Claude Code, Cursor and others) can read the open project and edit
-  it: tracks, MIDI clips and notes, built-in effects and instruments and their settings, tempo, undo and play. Device
+  it: tracks, MIDI clips and notes, built-in effects and instruments and their settings, tempo, undo and play. wav0 Studio
   asks once before each app may make changes, and each request is one undo step (AI App Edit). No API key is needed.
 
 ### A closer look
@@ -173,12 +169,12 @@ wgpu.
 
 <p align="center"><img alt="Modulation: make anything move. An LFO that drives any device parameter, Chains that put a group of effects under eight macros, and automation for the rest. Shown: an LFO in sync mode driving a Compressor parameter." src="docs/assets/art/feature-modulation.png" width="100%"></p>
 
-<sub>The app's views are rendered by the app itself (<code>device-studio --screenshot</code>) on Linux with a software GPU, then
+<sub>The app's views are rendered by the app itself (<code>wav0-studio --screenshot</code>) on Linux with a software GPU, then
 framed by <code>tools/art/render.mjs</code>.</sub>
 
 ### Built-in devices
 
-Device comes with 44 devices of its own. Each one is a single declarative definition (parameters, panel layout and
+wav0 Studio comes with 44 devices of its own. Each one is a single declarative definition (parameters, panel layout and
 factory presets) that the model, undo, saving, automation, engine and panel all derive from, with a C++ DSP kernel
 behind it. Auto Filter, Channel EQ and Character EQ also open an expanded window with a large display and live analyser,
 In and Out meters and every control laid out in rows, and so do Tremolo, Auto-Panner, Chorus, Flanger, Phaser,
@@ -230,8 +226,8 @@ play at one tempo; projects without them stay readable by 0.2.x.
 Click the project name in the title bar to rename it: a saved project's folder is renamed on disk; an unsaved one
 keeps the name for its first save.
 
-While a project has unsaved changes, Device writes a backup of it every 2 minutes to an `Autosave` folder beside its
-preferences (never into the project folder). If Device or a plugin crashes, the next launch opens the backup as unsaved
+While a project has unsaved changes, wav0 Studio writes a backup of it every 2 minutes to an `Autosave` folder beside its
+preferences (never into the project folder). If wav0 Studio or a plugin crashes, the next launch opens the backup as unsaved
 changes to the same project: Save keeps them, closing without saving throws them away. A take that was being recorded
 when it crashed keeps everything that reached the disk, and the status line says where it is.
 
@@ -292,7 +288,7 @@ decisions behind rendering, recording, plugins, delay compensation and automatio
 [song-ready roadmap](specs/025-song-ready-roadmap/spec.md) (the earlier
 [parity roadmap](specs/010-parity-roadmap/spec.md) is done apart from G27).
 
-## Get Device
+## Get wav0 Studio
 
 | System | You need | Audio | Plugins |
 |---|---|---|---|
@@ -307,19 +303,19 @@ hardware is tested by hand on a Mac and on a Windows PC.
 
 ### Download
 
-Download the latest release from the [releases page](https://github.com/devicedaw/device/releases/latest):
+Download the latest release from the [releases page](https://github.com/op0ai/wav0/releases/latest):
 
 | System | Package |
 |---|---|
-| macOS (Apple silicon and Intel) | `Device-<version>-macos-universal.dmg` |
-| Windows x64 | `Device-<version>-windows-x64-setup.exe` (installer) or `-windows-x64.zip` (portable) |
-| Linux x86_64 / aarch64 | `Device-<version>-linux-x86_64.tar.gz` / `-linux-aarch64.tar.gz` |
+| macOS (Apple silicon and Intel) | `wav0-Studio-<version>-macos-universal.dmg` |
+| Windows x64 | `wav0-Studio-<version>-windows-x64-setup.exe` (installer) or `-windows-x64.zip` (portable) |
+| Linux x86_64 / aarch64 | `wav0-Studio-<version>-linux-x86_64.tar.gz` / `-linux-aarch64.tar.gz` |
 
-The macOS app is signed and notarised (from 0.3.0), so it opens like any other app. The Windows packages are not signed yet, so SmartScreen asks you to confirm
+The macOS app is signed and notarised when the release has signing credentials, so it opens like any other app. The Windows packages are not signed yet, so SmartScreen asks you to confirm
 the first run (More info › Run anyway). `SHA256SUMS.txt` on the release lists every package's checksum; see
 [Release packages](docs/building.md#release-packages) for how the packages are made.
 
-Device looks for a newer release once at launch and from Options › Check for Updates…. When there is one, a blue
+wav0 Studio looks for a newer release once at launch and from Options › Check for Updates…. When there is one, a blue
 **Update available** pill appears at the top right; it shows what changed and opens the release page to download it.
 The check sends only the app's version, and Settings › General › Check for updates at launch turns it off.
 
@@ -330,8 +326,8 @@ Visual Studio 2022 or GCC 13). The first build downloads the CLAP headers and th
 On Linux, install the packages listed in the [build guide](docs/building.md#linux) first.
 
 ```sh
-git clone https://github.com/devicedaw/device.git
-cd device
+git clone https://github.com/op0ai/wav0.git
+cd wav0
 cargo run --release -p dstudio-app -- --demo
 ```
 
@@ -357,7 +353,7 @@ cargo run --release -p dstudio-app -- --self-test --no-audio     # drive the app
 | `engine/` | C++23 real-time audio engine, C ABI in `engine/include/dstudio_engine.h` |
 | `crates/dstudio-core` | Model, commands, undo/redo, persistence, snapshots, built-in device definitions |
 | `crates/dstudio-engine` | Safe Rust wrapper over the engine, end-to-end tests |
-| `crates/dstudio-app` | Desktop app (binary `device-studio`) |
+| `crates/dstudio-app` | Desktop app (binary `wav0-studio`) |
 | `docs/` | Architecture, ADRs, built-in devices, build guide, [pull request media](docs/pr-media.md) |
 | `specs/` | Specs for non-trivial work, their templates and the project's principles |
 | `.agents/skills/`, `AGENTS.md` | Skills and a guide for coding agents working on this codebase |
@@ -401,7 +397,7 @@ finishes something it describes, the same pull request updates it:
 
 - **Features** and **Built-in devices** when a feature or device lands or is removed (the device count too).
 - **Status** when an area moves between 🚧 and ✅, or a "still missing" item is done.
-- **Get Device** and **Build from source** when platform support, requirements or build steps change, along
+- **Get wav0 Studio** and **Build from source** when platform support, requirements or build steps change, along
   with [docs/building.md](docs/building.md).
 - **Under the hood** when the benchmark numbers in [engine/README.md](engine/README.md) change noticeably.
 - **Artwork** in `docs/assets/art/` (the banner, the close-ups, the architecture panel and the social preview) when
@@ -412,19 +408,18 @@ finishes something it describes, the same pull request updates it:
 
 ## Contributing
 
-Found a bug or have an idea? Use **Report a bug** or **Share your feedback** at the top right of the app. Reports go
-privately to the maintainer ([services/feedback](services/feedback/)); system info is only sent if you leave it on.
-After a crash, the next launch sends a short crash report the same way (the app version, the OS and what failed, with
-nothing personal) unless you turn off Settings › Privacy › Send crash reports. Device collects no usage data.
+Found a bug or have an idea? Open an issue at [github.com/op0ai/wav0](https://github.com/op0ai/wav0/issues). The
+in-app **Report a bug** and **Share your feedback** buttons, and crash reports, send nothing until wav0 has its own
+feedback service ([services/feedback](services/feedback/) is the service they would use). wav0 Studio collects no usage data.
 
-Device is not accepting outside contributions yet: issues, pull requests and comments are limited to the
+wav0 Studio is not accepting outside contributions yet: issues, pull requests and comments are limited to the
 maintainer for now. You are welcome to read, build and fork the code. [CONTRIBUTING.md](CONTRIBUTING.md) describes how
 contributions will work once they open. Security problems can be reported privately at any time as described in
 [SECURITY.md](SECURITY.md).
 
 ## License
 
-Device is free software: you can redistribute it and/or modify it under the terms of the
+wav0 Studio, like Device, is free software: you can redistribute it and/or modify it under the terms of the
 [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version. It comes with no
 warranty. In short, you may use, study, change and share it. If you distribute it, modified or not (including as a
 binary), you must offer its complete source under the same licence; if you modify it and let people use it over a

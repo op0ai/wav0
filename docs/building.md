@@ -1,6 +1,6 @@
-# Building Device
+# Building wav0 Studio
 
-Everything you need to build, test and run Device from source on macOS, Windows and Linux. The [README](../README.md) has the short version.
+Everything you need to build, test and run wav0 Studio from source on macOS, Windows and Linux. The [README](../README.md) has the short version.
 
 ## Supported platforms
 
@@ -191,7 +191,7 @@ jobs that run side by side:
   and runs ctest, then builds and tests the Rust workspace (`cargo test
   --workspace --locked`, debug).
 - **app (system)** builds the app in release mode and runs its smoke tests.
-  `device-studio --self-test` must report every check passed
+  `wav0-studio --self-test` must report every check passed
   (`tools/ci/self-test.sh`). macOS runs `--self-test --no-audio` (no
   screenshot); Linux takes a reference-state screenshot and runs `--no-audio`
   and `--self-test-audio`, all three side by side under Xvfb with Mesa
@@ -204,7 +204,7 @@ jobs that run side by side:
   each instead of about 50 in one job). It runs on the nightly run, manual runs,
   and pull requests labelled `windows-self-test` whose changes reach the app; add
   the label and push a commit to request it on a PR. Run one part locally with
-  `device-studio --self-test --no-audio --self-test-part 2`.
+  `wav0-studio --self-test --no-audio --self-test-part 2`.
 
 A scheduled CI run (and the weekly Security run) that fails opens an issue
 labelled `ci-nightly`, or comments on the open one, and the next passing
@@ -242,7 +242,7 @@ changed code) and reconfigures the engine's CMake tree from scratch.
 The hosted runners have no audio device and no GPU. On macOS and Windows the
 engine's device tests skip there. The Linux job starts a headless PipeWire
 server (`tools/ci/headless-pipewire.sh`), so the device tests, the PipeWire
-loopback test and `device-studio --self-test-audio` run against real PipeWire
+loopback test and `wav0-studio --self-test-audio` run against real PipeWire
 streams. Tests against real audio hardware (Core Audio duplex, the
 acoustic loopback test) are run by hand on a Mac. The loopback test plays
 clicks through the speakers and records them with the microphone, so it is
@@ -361,13 +361,13 @@ installable packages:
 
 | System | Package |
 |---|---|
-| macOS 13+ | `Device-<version>-macos-universal.dmg` (Apple silicon + Intel) |
-| Windows x64 | `Device-<version>-windows-x64-setup.exe` (installer) and a portable `.zip` |
-| Linux x86_64, aarch64 | `Device-<version>-linux-<arch>.tar.gz` (run `install.sh`) |
+| macOS 13+ | `wav0-Studio-<version>-macos-universal.dmg` (Apple silicon + Intel) |
+| Windows x64 | `wav0-Studio-<version>-windows-x64-setup.exe` (installer) and a portable `.zip` |
+| Linux x86_64, aarch64 | `wav0-Studio-<version>-linux-<arch>.tar.gz` (run `install.sh`) |
 
-A release also carries each package without the version in its name (`Device-macos-universal.dmg`,
-`Device-windows-x64-setup.exe` and so on), so
-`https://github.com/devicedaw/device/releases/latest/download/<name>` always downloads the newest release. The
+A release also carries each package without the version in its name (`wav0-Studio-macos-universal.dmg`,
+`wav0-Studio-windows-x64-setup.exe` and so on), so
+`https://github.com/op0ai/wav0/releases/latest/download/<name>` always downloads the newest release. The
 website's download buttons use these links.
 
 The macOS app's two architectures build side by side on separate runners and
@@ -376,7 +376,7 @@ for it first, and is smoke-tested on its runner (installed, then started to
 render a screenshot). Pushing a tag `vX.Y.Z` builds them from `main` and
 creates a **draft** GitHub release (see [Versions and releases](#versions-and-releases)), a `SHA256SUMS.txt` and
 a signed build provenance attestation for every package (check a download with
-`gh attestation verify <file> --repo devicedaw/device`); the tag must match the
+`gh attestation verify <file> --repo op0ai/wav0`); the tag must match the
 `version` in the root `Cargo.toml`. A manual run (Actions › Release › Run
 workflow) or a pull request that changes the packaging builds the packages as
 run artifacts without releasing anything.
@@ -398,7 +398,7 @@ so SmartScreen warns on first run. The packaging scripts are in
 
 ### Versions and releases
 
-Device uses [Semantic Versioning](https://semver.org/), staying on `0.x` while it is pre-alpha:
+wav0 Studio uses [Semantic Versioning](https://semver.org/), staying on `0.x` while it is pre-alpha:
 
 - **Minor** (`0.1.0` to `0.2.0`): new features, or a change that breaks projects saved by an older version.
 - **Patch** (`0.1.0` to `0.1.1`): fixes only.
@@ -426,14 +426,15 @@ To release:
 The section for the notes is extracted by [`tools/release/changelog-notes.sh`](../tools/release/changelog-notes.sh),
 tested in CI by `tools/release/test-changelog-notes.sh`.
 
-### Compatibility names
+### Names
 
-The public app name is **Device**. The command-line executable remains `device-studio` and
-internal crates, namespaces and options keep the `dstudio` prefix. Existing `.dsproj` files keep
-the `device-studio-project` format identifier and schema.
+The public app name is **wav0 Studio**, a modified version of Device (AGPL-3.0-or-later; see
+[NOTICE.md](../NOTICE.md)). The command-line executable is `wav0-studio`; internal crates, namespaces,
+options and environment variables keep their upstream `dstudio` prefix. Projects are `.dsproj` folders whose
+`project.json` carries the `wav0-studio-project` format identifier; projects saved with the upstream
+identifier still open, and are written with the new one when saved.
 
-Preferences and plugin caches keep their existing locations (`Device Studio` on macOS/Windows,
-`device-studio` on Linux), as does the default `~/Documents/Device Studio` project folder. Temporary
-recording/render folders and configured project locations are unchanged. This preserves existing
-settings, media references, scripts and OS permission associations while the visible app name changes.
-The macOS bundle identifier and Windows installer AppId also remain stable.
+Preferences and plugin caches live in `wav0 Studio` (macOS/Windows) or `wav0-studio` (Linux, under
+`$XDG_CONFIG_HOME`), the default project folder is `~/Documents/wav0 Studio`, and sound previews use the system
+temp folder's `wav0 Studio`. The macOS bundle identifier is `app.wav0.studio`, and the Windows installer has its
+own AppId, so wav0 Studio installs beside Device and never shares its settings.

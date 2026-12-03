@@ -11,13 +11,13 @@ node tools/art/render.mjs hero         # one page
 
 | Page | Output | Used in |
 |---|---|---|
-| `hero.html` | `hero.png` | top of the README |
+| `hero.html` | `hero.png` (not rendered yet in this repository: run `render.mjs hero`) | a banner, unused by the README for now |
 | `feature-*.html` | `feature-*.png` | README › A closer look |
 | `architecture.html` | `architecture.png` | README › Under the hood |
-| `social-preview.html` | `social-preview.png` (1280×640) | Settings › General › Social preview, uploaded by hand |
+| `social-preview.html` | `social-preview.png` (1280×640; not rendered yet: run `render.mjs social-preview`) | Settings › General › Social preview, uploaded by hand |
 
 `art.css` holds the shared look: colours from the app's `crates/dstudio-app/ui/tokens.slint` and the app's
-bundled Inter font. `mark.svg` is the mark: one cycle of a sine wave on the app's blue.
+bundled Inter font. `mark.svg` is the wav0 mark: a waveform inside a zero, white on near-black, as in the app icon.
 
 ## The app icon
 
@@ -26,11 +26,11 @@ bundled Inter font. `mark.svg` is the mark: one cycle of a sine wave on the app'
 the app and its packages carry, in `crates/dstudio-app/icons/`:
 
 ```sh
-node tools/art/make-icons.mjs   # device.icns, device.ico, device-256.png, device-macos-512.png
+node tools/art/make-icons.mjs   # wav0.icns, wav0.ico, wav0-256.png, wav0-macos-512.png
 ```
 
-`tools/macos-bundle.sh` puts `device.icns` in Device.app, `crates/dstudio-app/build.rs` builds `device.ico` into
-device-studio.exe (the installer uses it too), `tools/release/package-linux.sh` installs `device-256.png` for the
+`tools/macos-bundle.sh` puts `wav0.icns` in "wav0 Studio.app", `crates/dstudio-app/build.rs` builds `wav0.ico` into
+wav0-studio.exe (the installer uses it too), `tools/release/package-linux.sh` installs `wav0-256.png` for the
 desktop entry, and the window uses it as its title bar and taskbar icon.
 
 ## The app views
@@ -44,7 +44,7 @@ the opened project into a view. The shots are rendered by the app itself at 2x, 
 ```sh
 python3 tools/art/demo_song.py "/tmp/Night Drive"   # the app titles the project after the folder
 SLINT_SCALE_FACTOR=2 SLINT_WGPU_CPU=1 WGPU_BACKEND=vulkan xvfb-run -a -s "-screen 0 3200x2000x24" \
-  target/release/device-studio --no-audio --zoom 85 --open "/tmp/Night Drive" --timeline-zoom 52 \
+  target/release/wav0-studio --no-audio --zoom 85 --open "/tmp/Night Drive" --timeline-zoom 52 \
   --showcase arrange --screenshot /tmp/arrange.png --exit-after-frames 40
 magick /tmp/arrange.png -gravity north -chop 0x88 docs/art/shots/arrange.png
 ```
@@ -77,4 +77,4 @@ node tools/art/render.mjs   # then re-render the artwork
 ```
 
 `dither-site.png` is the website's copy (no sine, lower strength); copy it to `assets/dither.png` in
-devicedaw.github.io when it changes.
+the website when it changes.
