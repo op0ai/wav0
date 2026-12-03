@@ -1,5 +1,5 @@
 // wav0.app: landing page for wav0 Studio. Set DOWNLOAD_URL once the signed macOS build is published.
-const DOWNLOAD_URL = "";
+const DOWNLOAD_URL = "https://github.com/op0ai/wav0/releases/download/studio-v0.1.0/wav0-Studio-v0.1.0-macos.zip";
 const SOURCE_URL = "https://github.com/op0ai/wav0/tree/studio";
 
 const MARK = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="17" ry="23" fill="none" stroke="currentColor" stroke-width="5"/><path d="M18 32h6l3-10 5 20 5-15 3 5h6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
