@@ -9,9 +9,12 @@
 //   npm install --no-save playwright && npx playwright install chromium   (once)
 //   node tools/art/make-icons.mjs
 //
+// Without a Chromium, ICON_RENDERER=rsvg renders with rsvg-convert (librsvg) instead:
+//   ICON_RENDERER=rsvg node tools/art/make-icons.mjs
+//
 // The .icns and .ico containers hold PNG images, which macOS 10.7+ and Windows Vista+ read.
-import { chromium } from "playwright";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,8 +23,10 @@ const src = join(root, "docs", "art", "icon");
 const out = join(root, "crates", "dstudio-app", "icons");
 mkdirSync(out, { recursive: true });
 
-const browser = await chromium.launch();
+const rsvg = process.env.ICON_RENDERER === "rsvg";
+const browser = rsvg ? null : await (await import("playwright")).chromium.launch();
 async function render(svgFile, size) {
+  if (rsvg) return execFileSync("rsvg-convert", ["-w", String(size), "-h", String(size), join(src, svgFile)]);
   const svg = readFileSync(join(src, svgFile), "utf8");
   const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
   await page.setContent(
@@ -76,5 +81,5 @@ icoSizes.forEach((s, i) => {
 });
 writeFileSync(join(out, "device.ico"), Buffer.concat([dir, ...pngs]));
 writeFileSync(join(out, "device-256.png"), pngs[icoSizes.indexOf(256)]);
-await browser.close();
+if (browser) await browser.close();
 for (const f of ["device.icns", "device.ico", "device-256.png", "device-macos-512.png"]) console.log(`crates/dstudio-app/icons/${f}`);
