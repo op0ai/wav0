@@ -12,3 +12,12 @@ MODELS=onnx-community/moonshine-base-ONNX,onnx-community/whisper-base.en bun too
 
 A synthetic voice is easier than a real one, so treat a pass here as a floor
 check, not proof it hears you in a loud room.
+
+For natural voices, render clips with Kokoro in a separate folder (it bundles
+its own onnxruntime), then point the eval at them:
+
+```sh
+mkdir /tmp/k && cp make-kokoro-clips.mjs phrases.json /tmp/k && cd /tmp/k && npm i kokoro-js@1.2.1
+node make-kokoro-clips.mjs /tmp/clips
+CLIPS=/tmp/clips bun tooling/freestyle-asr-eval/eval.ts
+```

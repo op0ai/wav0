@@ -52,7 +52,7 @@ const beat = new Float32Array(16000 * 20);
 	for (const v of beat) p = Math.max(p, Math.abs(v));
 	for (let i = 0; i < beat.length; i++) beat[i] /= p * 2;
 }
-// Two open TTS voices: MMS (rough, robotic) and Kokoro (natural, Apache-2.0).
+// Voices: MMS (rough, robotic) in-process, plus pre-rendered natural ones.
 const to16k = (x: Float32Array, sr: number) => {
 	if (sr === 16000) return x;
 	const n = Math.floor((x.length * 16000) / sr);
@@ -76,19 +76,21 @@ const voices: Array<[string, (t: string) => Promise<Float32Array>]> = [];
 			return to16k(o.audio, o.sampling_rate);
 		},
 	]);
-	const { KokoroTTS } = await import("kokoro-js");
-	const kokoro = await KokoroTTS.from_pretrained(
-		"onnx-community/Kokoro-82M-v1.0-ONNX",
-		{ dtype: "q8" },
-	);
-	for (const v of ["am_michael", "af_heart"]) {
-		voices.push([
-			`kokoro-${v}`,
-			async (t) => {
-				const o: any = await kokoro.generate(t, { voice: v as any });
-				return to16k(o.audio, o.sampling_rate);
-			},
-		]);
+	// Natural voices rendered ahead of time by make-kokoro-clips.mjs (Kokoro
+	// ships its own onnxruntime, which clashes with this one in-process).
+	const clips = process.env.CLIPS;
+	if (clips) {
+		for (const v of fs.readdirSync(clips)) {
+			voices.push([
+				v,
+				async (t) => {
+					const i = CASES.findIndex(([p]) => p === t);
+					return new Float32Array(
+						fs.readFileSync(`${clips}/${v}/${i}.f32`).buffer.slice(0),
+					);
+				},
+			]);
+		}
 	}
 }
 const results: any[] = [];
