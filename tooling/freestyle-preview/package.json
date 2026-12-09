@@ -1,0 +1,16 @@
+{
+	"name": "@wav0/freestyle-preview",
+	"private": true,
+	"type": "module",
+	"license": "AGPL-3.0-only",
+	"scripts": {
+		"build": "vite build",
+		"pack": "node pack-worker.mjs"
+	},
+	"devDependencies": {
+		"@tailwindcss/vite": "^4.3.5",
+		"@vitejs/plugin-react": "^5",
+		"tailwindcss": "^4.3.5",
+		"vite": "^7"
+	}
+}

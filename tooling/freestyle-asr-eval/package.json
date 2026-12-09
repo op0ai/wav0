@@ -1,0 +1,13 @@
+{
+	"name": "@wav0/freestyle-asr-eval",
+	"private": true,
+	"type": "module",
+	"license": "AGPL-3.0-only",
+	"scripts": {
+		"eval": "tsx eval.ts"
+	},
+	"dependencies": {
+		"@huggingface/transformers": "4.3.2",
+		"tsx": "^4.19.0"
+	}
+}
