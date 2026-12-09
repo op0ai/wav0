@@ -66,17 +66,30 @@ const to16k = (x: Float32Array, sr: number) => {
 };
 const voices: Array<[string, (t: string) => Promise<Float32Array>]> = [];
 {
-	const mms: any = await pipeline("text-to-speech", "Xenova/mms-tts-eng", { dtype: "fp32" });
-	voices.push(["mms", async (t) => { const o = await mms(t); return to16k(o.audio, o.sampling_rate); }]);
-	const { KokoroTTS } = await import("kokoro-js");
-	const kokoro = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8" });
-	for (const v of ["am_michael", "af_heart"]) {
-		voices.push([`kokoro-${v}`, async (t) => {
-			const o: any = await kokoro.generate(t, { voice: v as any });
+	const mms: any = await pipeline("text-to-speech", "Xenova/mms-tts-eng", {
+		dtype: "fp32",
+	});
+	voices.push([
+		"mms",
+		async (t) => {
+			const o = await mms(t);
 			return to16k(o.audio, o.sampling_rate);
-		}]);
+		},
+	]);
+	const { KokoroTTS } = await import("kokoro-js");
+	const kokoro = await KokoroTTS.from_pretrained(
+		"onnx-community/Kokoro-82M-v1.0-ONNX",
+		{ dtype: "q8" },
+	);
+	for (const v of ["am_michael", "af_heart"]) {
+		voices.push([
+			`kokoro-${v}`,
+			async (t) => {
+				const o: any = await kokoro.generate(t, { voice: v as any });
+				return to16k(o.audio, o.sampling_rate);
+			},
+		]);
 	}
-})]);
 }
 const results: any[] = [];
 for (const model of (
