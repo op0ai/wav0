@@ -367,6 +367,9 @@ export const normalise = (text: string): string => {
 	let s = ` ${text.toLowerCase()} `;
 	// Keep clause breaks ("mute the hats, solo the bass") as a word the clause
 	// splitter knows, but leave decimals ("92.5") alone.
+	// Drop end-of-sentence punctuation first so anchored repairs ("and you.")
+	// still see the end of the phrase.
+	s = s.replace(/[\s,;.!?]+$/, " ");
 	s = s.replace(/[,;]|(?<!\d)\.|\.(?!\d)/g, " then ");
 	s = s.replace(/[“”"!?:]/g, " ");
 	for (const [re, rep] of SPELLING_FIXES) s = s.replace(re, rep);

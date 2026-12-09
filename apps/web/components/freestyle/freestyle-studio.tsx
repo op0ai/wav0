@@ -161,7 +161,7 @@ export const FreestyleStudio = () => {
 		const { ctx, eng } = ensureEngine();
 		const id = ++loadSeq.current;
 		await ctx.resume();
-		setBusy("Building the demo beat");
+		if (id === loadSeq.current) setBusy("Building the demo beat");
 		try {
 			const stems = await renderDemoBeat();
 			if (id === loadSeq.current) loadStems(eng, stems, "Demo beat");
@@ -189,11 +189,11 @@ export const FreestyleStudio = () => {
 						? `${audio.length} stems`
 						: audio[0].name.replace(/\.[^.]+$/, "");
 				if (audio.length > 1) {
-					setBusy("Reading stems");
+					if (id === loadSeq.current) setBusy("Reading stems");
 					stems = await stemsFromFiles(ctx, audio);
 				} else {
 					const rough = async (): Promise<StemInput[]> => {
-						setBusy("Rough split: low, mid, high");
+						if (id === loadSeq.current) setBusy("Rough split: low, mid, high");
 						const buf = await decode(ctx, await audio[0].arrayBuffer());
 						const { low, mid, high } = await quickSplit(buf);
 						return [
@@ -204,7 +204,7 @@ export const FreestyleStudio = () => {
 					};
 					if (await splitterAvailable()) {
 						setSplitter(true);
-						setBusy("Splitting with local models");
+						if (id === loadSeq.current) setBusy("Splitting with local models");
 						try {
 							stems = (await splitWithLocalModels(ctx, audio[0])).stems;
 						} catch {
