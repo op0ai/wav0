@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 const posted: Array<Record<string, unknown>> = [];
 const devices: string[] = [];
 let gpuFails = false;
+let warmupFails = false;
 
 mock.module("@huggingface/transformers", () => ({
 	env: {},
@@ -11,7 +12,11 @@ mock.module("@huggingface/transformers", () => ({
 		devices.push(opts.device);
 		if (opts.device === "webgpu" && gpuFails)
 			throw new Error("no webgpu session");
-		return async () => ({ text: "ok" });
+		return async () => {
+			if (opts.device === "webgpu" && warmupFails)
+				throw new Error("webgpu warm-up failed");
+			return { text: "ok" };
+		};
 	},
 }));
 
@@ -36,6 +41,7 @@ const freshWorker = async (gpu: boolean) => {
 describe("speech worker device fallback", () => {
 	beforeEach(() => {
 		gpuFails = false;
+		warmupFails = false;
 	});
 
 	test("no GPU adapter loads straight on WASM", async () => {
@@ -47,6 +53,14 @@ describe("speech worker device fallback", () => {
 
 	test("a WebGPU failure asks the page for a WASM worker", async () => {
 		gpuFails = true;
+		const send = await freshWorker(true);
+		await send({ type: "load", model: "m" });
+		expect(devices).toEqual(["webgpu"]);
+		expect(posted.at(-1)).toMatchObject({ type: "error", retryWasm: true });
+	});
+
+	test("a WebGPU warm-up failure also asks for a WASM worker", async () => {
+		warmupFails = true;
 		const send = await freshWorker(true);
 		await send({ type: "load", model: "m" });
 		expect(devices).toEqual(["webgpu"]);
