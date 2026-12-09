@@ -52,9 +52,20 @@ const beat = new Float32Array(16000 * 20);
 	for (const v of beat) p = Math.max(p, Math.abs(v));
 	for (let i = 0; i < beat.length; i++) beat[i] /= p * 2;
 }
-const tts = await pipeline("text-to-speech", "Xenova/mms-tts-eng", {
-	dtype: "fp32",
-});
+// Two open TTS voices: MMS (rough) and SpeechT5 (closer to a person).
+const SPEAKER =
+	"https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/speaker_embeddings.bin";
+const voices: Array<[string, (t: string) => Promise<any>]> = [];
+{
+	const mms: any = await pipeline("text-to-speech", "Xenova/mms-tts-eng", {
+		dtype: "fp32",
+	});
+	voices.push(["mms", (t) => mms(t)]);
+	const t5: any = await pipeline("text-to-speech", "Xenova/speecht5_tts", {
+		dtype: "fp32",
+	});
+	voices.push(["speecht5", (t) => t5(t, { speaker_embeddings: SPEAKER })]);
+}
 const results: any[] = [];
 for (const model of (
 	process.env.MODELS ?? "onnx-community/moonshine-base-ONNX"
