@@ -5,8 +5,9 @@ the speech model the page uses, parses it with the real grammar, and checks the
 result. Runs clean and with a synthetic beat bleeding under the voice.
 
 ```sh
-cd tooling/freestyle-asr-eval && npm install && npx tsx eval.ts
-MODELS=onnx-community/moonshine-base-ONNX,onnx-community/whisper-base.en npx tsx eval.ts
+bun install            # from the repo root; this folder is a workspace
+bun tooling/freestyle-asr-eval/eval.ts
+MODELS=onnx-community/moonshine-base-ONNX,onnx-community/whisper-base.en bun tooling/freestyle-asr-eval/eval.ts
 ```
 
 A synthetic voice is easier than a real one, so treat a pass here as a floor

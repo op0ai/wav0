@@ -240,3 +240,20 @@ describe("unknown speech stays unknown", () => {
 		expect(r.unknown.length).toBeGreaterThan(0);
 	});
 });
+
+describe("misheard speech", () => {
+	// Real outputs from Moonshine and Whisper on spoken commands (eval run).
+	const cases: Array<[string, string]> = [
+		["What's the best left?", "pan"],
+		["Push the bass lift", "pan"],
+		["Have time.", "tempo"],
+		["Just the grums.", "solo"],
+		["Make the kids darker.", "filter"],
+		["More river bonacere.", "reverb"],
+	];
+	for (const [heard, type] of cases) {
+		test(heard, () => {
+			expect(parseCommand(heard).actions[0]?.type).toBe(type as Action["type"]);
+		});
+	}
+});

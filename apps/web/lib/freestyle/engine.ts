@@ -52,7 +52,10 @@ const LOOKAHEAD = 0.15;
 const TICK_MS = 25;
 const XFADE = 0.004;
 
-const DEFAULTS: Record<StemRole, Pick<StemState, "pan" | "distance" | "height" | "reverb">> = {
+const DEFAULTS: Record<
+	StemRole,
+	Pick<StemState, "pan" | "distance" | "height" | "reverb">
+> = {
 	kick: { pan: -0.06, distance: 2.2, height: -0.2, reverb: 0.05 },
 	snare: { pan: 0.18, distance: 2.6, height: 0, reverb: 0.15 },
 	hats: { pan: 0.55, distance: 2.8, height: 0.4, reverb: 0.1 },

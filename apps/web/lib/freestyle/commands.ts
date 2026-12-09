@@ -174,11 +174,216 @@ export const wordsToNumbers = (input: string): string => {
 	return out.join(" ");
 };
 
+/* ------------------------------------------------------------------------ */
+/* Fuzzy repair                                                              */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * Words the grammar listens for. Speech models mishear short command words
+ * ("lift" for left, "grums" for drums, "river" for reverb), so any unknown
+ * word close to one of these is snapped to it. Push-to-talk means everything
+ * said is meant as a command, so leaning towards a command is the right bias.
+ */
+// Built from the grammar itself (every word its patterns know), so lyrics
+// and other speech words are left alone unless they are one slip away.
+let vocabCache: string[] | null = null;
+const vocab = (): string[] => {
+	if (vocabCache) return vocabCache;
+	const words = new Set<string>();
+	const sources = [
+		...TARGET_WORDS.map(([re]) => re.source),
+		...RULES.map((r) => r.test.source),
+		...SPELLING_FIXES.map(([, rep]) => rep),
+	];
+	for (const src of sources)
+		for (const w of src.replace(/\\[a-z]/gi, " ").match(/[a-z]{3,}/g) ?? [])
+			words.add(w);
+	// Inflections the patterns spell as optional suffixes.
+	for (const w of [
+		"spinning",
+		"orbiting",
+		"circling",
+		"rotating",
+		"swinging",
+		"dropping",
+		"muting",
+		"bringing",
+		"pushing",
+		"panning",
+		"filtering",
+		"turning",
+		"darker",
+		"louder",
+		"quieter",
+		"brighter",
+		"warmer",
+		"thinner",
+		"wetter",
+		"drier",
+		"faster",
+		"slower",
+		"further",
+		"farther",
+		"closer",
+		"higher",
+		"lower",
+		"percent",
+		"hats",
+		"keys",
+		"drums",
+		"kicks",
+		"snares",
+	])
+		words.add(w);
+	vocabCache = [...words];
+	return vocabCache;
+};
+// Short words are only snapped onto these, where a slip is likely and costly.
+const SHORT_TARGETS = [
+	"left",
+	"kick",
+	"hats",
+	"bass",
+	"keys",
+	"drop",
+	"more",
+	"less",
+	"kill",
+	"mute",
+	"undo",
+];
+
+const editDistance = (a: string, b: string): number => {
+	const m = a.length;
+	const n = b.length;
+	let prev = Array.from({ length: n + 1 }, (_, j) => j);
+	for (let i = 1; i <= m; i++) {
+		const cur = [i];
+		for (let j = 1; j <= n; j++) {
+			cur[j] = Math.min(
+				prev[j] + 1,
+				cur[j - 1] + 1,
+				prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+			);
+		}
+		prev = cur;
+	}
+	return prev[n];
+};
+
+// Common words that must never be "repaired" into a command word.
+const KEEP = new Set([
+	"the",
+	"a",
+	"an",
+	"it",
+	"and",
+	"then",
+	"to",
+	"on",
+	"of",
+	"in",
+	"me",
+	"my",
+	"them",
+	"that",
+	"this",
+	"bit",
+	"little",
+	"way",
+	"all",
+	"with",
+	"make",
+	"put",
+	"give",
+	"take",
+	"out",
+	"off",
+	"set",
+	"get",
+	"let",
+	"can",
+	"you",
+	"yo",
+	"is",
+	"no",
+	"not",
+	"lot",
+	"much",
+	"real",
+	"too",
+	"go",
+	"so",
+	"now",
+	"like",
+	"be",
+]);
+
+const repairWord = (w: string): string => {
+	const words = vocab();
+	if (w.length < 3 || words.includes(w) || KEEP.has(w) || /\d/.test(w))
+		return w;
+	const pool = w.length <= 4 ? SHORT_TARGETS : words;
+	let best = w;
+	let bestD = Number.POSITIVE_INFINITY;
+	for (const v of pool) {
+		if (Math.abs(v.length - w.length) > 2) continue;
+		const d = editDistance(w, v);
+		if (d < bestD) {
+			bestD = d;
+			best = v;
+		}
+	}
+	const limit = w.length <= 4 ? 1 : 2;
+	return bestD <= limit ? best : w;
+};
+
+// Whole short utterances that speech models often garble.
+const SHORT_COMMANDS = [
+	"cut it",
+	"undo",
+	"reset",
+	"halftime",
+	"doubletime",
+	"bring it back",
+	"drop it",
+	"more swing",
+	"less swing",
+	"straight",
+];
+
+const PHRASE_FIXES: Array<[RegExp, string]> = [
+	[/\b(have|half|haf|hab|hav) ?(a )?time\b/g, "halftime"],
+	[/\b(double|devil|dubble) ?time\b/g, "doubletime"],
+	[/\bhay ?hats?\b/g, "hats"],
+	[/\b(river|rivers|rever|revere|revert)( ?b)?\b/g, "reverb"],
+	[/\bthe keys\b|\bthe kids\b/g, "the keys"],
+];
+
 export const normalise = (text: string): string => {
 	let s = ` ${text.toLowerCase()} `;
-	s = s.replace(/[“”"!?]/g, " ");
+	s = s.replace(/[“”"!?,.;:]/g, " ");
 	for (const [re, rep] of SPELLING_FIXES) s = s.replace(re, rep);
+	for (const [re, rep] of PHRASE_FIXES) s = s.replace(re, rep);
 	s = wordsToNumbers(s.replace(/\s+/g, " ").trim());
+	s = s
+		.split(" ")
+		.map((w) => repairWord(w.replace(/'s$/, "")))
+		.join(" ");
+	// Snap a garbled one-to-three word utterance to the nearest short command.
+	const words = s.split(" ");
+	if (words.length <= 3 && !words.some((w) => vocab().includes(w))) {
+		let best = s;
+		let bestD = Number.POSITIVE_INFINITY;
+		for (const c of SHORT_COMMANDS) {
+			const d = editDistance(s.replace(/ /g, ""), c.replace(/ /g, ""));
+			if (d < bestD) {
+				bestD = d;
+				best = c;
+			}
+		}
+		if (bestD <= Math.max(2, Math.floor(s.length / 3))) s = best;
+	}
 	return s;
 };
 

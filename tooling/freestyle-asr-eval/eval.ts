@@ -64,45 +64,58 @@ for (const model of (
 		dtype: "q8",
 	});
 	const loadMs = Date.now() - t0;
-	for (const bleedDb of [-99, -12]) {
-		let ok = 0;
-		for (const [phrase, expect] of CASES) {
-			const sp: any = await tts(phrase);
-			const audio: Float32Array = sp.audio;
-			if (sp.sampling_rate !== 16000) throw new Error("sr " + sp.sampling_rate);
-			// pad 0.2s each side, mix the beat under it (ducked beat bleeding into the mic)
-			const pad = 3200;
-			const a = new Float32Array(audio.length + pad * 2);
-			a.set(audio, pad);
-			const g = 10 ** (bleedDb / 20);
-			const off = Math.floor(Math.random() * (beat.length - a.length));
-			let peak = 0;
-			for (let i = 0; i < a.length; i++) peak = Math.max(peak, Math.abs(a[i]));
-			for (let i = 0; i < a.length; i++)
-				a[i] = (a[i] / (peak || 1)) * 0.5 + beat[off + i] * g * 2;
-			const s = Date.now();
-			const out = await asr(a);
-			const ms = Date.now() - s;
-			const text = (out.text ?? "").trim();
-			const got = parseCommand(text).actions.map(describeAction).join(" | ");
-			const pass = got === expect;
-			if (pass) ok++;
-			results.push({ model, bleedDb, phrase, heard: text, got, pass, ms });
-			console.log(
-				JSON.stringify({
-					model: model.split("/")[1],
+	for (const [voice, tts] of voices)
+		for (const bleedDb of [-99, -12]) {
+			let ok = 0;
+			for (const [phrase, expect] of CASES) {
+				const sp: any = await tts(phrase);
+				const audio: Float32Array = sp.audio;
+				if (sp.sampling_rate !== 16000)
+					throw new Error("sr " + sp.sampling_rate);
+				// pad 0.2s each side, mix the beat under it (ducked beat bleeding into the mic)
+				const pad = 3200;
+				const a = new Float32Array(audio.length + pad * 2);
+				a.set(audio, pad);
+				const g = 10 ** (bleedDb / 20);
+				const off = Math.floor(Math.random() * (beat.length - a.length));
+				let peak = 0;
+				for (let i = 0; i < a.length; i++)
+					peak = Math.max(peak, Math.abs(a[i]));
+				for (let i = 0; i < a.length; i++)
+					a[i] = (a[i] / (peak || 1)) * 0.5 + beat[off + i] * g * 2;
+				const s = Date.now();
+				const out = await asr(a);
+				const ms = Date.now() - s;
+				const text = (out.text ?? "").trim();
+				const got = parseCommand(text).actions.map(describeAction).join(" | ");
+				const pass = got === expect;
+				if (pass) ok++;
+				results.push({
+					model,
+					voice,
 					bleedDb,
 					phrase,
 					heard: text,
 					got,
 					pass,
 					ms,
-				}),
+				});
+				console.log(
+					JSON.stringify({
+						model: model.split("/")[1],
+						voice,
+						bleedDb,
+						phrase,
+						heard: text,
+						got,
+						pass,
+						ms,
+					}),
+				);
+			}
+			console.log(
+				`SUMMARY ${model} bleed ${bleedDb}dB: ${ok}/${CASES.length} load ${loadMs}ms`,
 			);
 		}
-		console.log(
-			`SUMMARY ${model} bleed ${bleedDb}dB: ${ok}/${CASES.length} load ${loadMs}ms`,
-		);
-	}
 }
 fs.writeFileSync("results.json", JSON.stringify(results, null, 2));
