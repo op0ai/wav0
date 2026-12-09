@@ -178,7 +178,8 @@ export const Stage = ({ engine }: StageProps) => {
 
 				const oy = y + lift;
 				const size =
-					9 + Math.sqrt(audible ? lvl : 0) * 18 * (s.filter === "dark" ? 0.7 : 1);
+					9 +
+					Math.sqrt(audible ? lvl : 0) * 18 * (s.filter === "dark" ? 0.7 : 1);
 
 				// Reverb halo.
 				if (audible && s.reverb > 0.05) {
