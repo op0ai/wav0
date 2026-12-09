@@ -91,6 +91,9 @@ export const FreestyleStudio = () => {
 	const [recording, setRecording] = useState(false);
 	const [take, setTake] = useState<string | null>(null);
 	const recRef = useRef<MediaRecorder | null>(null);
+	const takeDest = useRef<MediaStreamAudioDestinationNode | null>(null);
+	/** Only the newest load may publish its beat, error or busy state. */
+	const loadSeq = useRef(0);
 	const talking = useRef(false);
 	const logId = useRef(1);
 
@@ -145,7 +148,8 @@ export const FreestyleStudio = () => {
 					? { bpm: DEMO_BPM, startSec: 0, bars: DEMO_BARS }
 					: findLoop(ctx, stems, bpmHint);
 			stemsRef.current = stems;
-			eng.load(stems, loop);
+			if (bpmHint !== undefined) eng.regrid(stems, loop);
+			else eng.load(stems, loop);
 			setBeatName(name);
 			eng.start();
 			setState(eng.getState());
@@ -155,12 +159,14 @@ export const FreestyleStudio = () => {
 
 	const loadDemo = useCallback(async () => {
 		const { ctx, eng } = ensureEngine();
+		const id = ++loadSeq.current;
 		await ctx.resume();
 		setBusy("Building the demo beat");
 		try {
-			loadStems(eng, await renderDemoBeat(), "Demo beat");
+			const stems = await renderDemoBeat();
+			if (id === loadSeq.current) loadStems(eng, stems, "Demo beat");
 		} finally {
-			setBusy(null);
+			if (id === loadSeq.current) setBusy(null);
 		}
 	}, [ensureEngine, loadStems]);
 
@@ -173,8 +179,9 @@ export const FreestyleStudio = () => {
 			);
 			if (audio.length === 0) return;
 			const { ctx, eng } = ensureEngine();
+			const id = ++loadSeq.current;
 			await ctx.resume();
-			eng.stop();
+			// The current beat keeps playing until its replacement is ready.
 			try {
 				let stems: StemInput[];
 				const name =
@@ -184,24 +191,34 @@ export const FreestyleStudio = () => {
 				if (audio.length > 1) {
 					setBusy("Reading stems");
 					stems = await stemsFromFiles(ctx, audio);
-				} else if (await splitterAvailable()) {
-					setSplitter(true);
-					setBusy(
-						"Splitting with local models (kick, snare, hats, bass, music)",
-					);
-					stems = (await splitWithLocalModels(ctx, audio[0])).stems;
 				} else {
-					setBusy("Rough split: low, mid, high");
-					const buf = await decode(ctx, await audio[0].arrayBuffer());
-					const { low, mid, high } = await quickSplit(buf);
-					stems = [
-						{ role: "bass", name: "Low end", buffer: low },
-						{ role: "music", name: "Mids", buffer: mid },
-						{ role: "hats", name: "Highs", buffer: high },
-					];
+					const rough = async (): Promise<StemInput[]> => {
+						setBusy("Rough split: low, mid, high");
+						const buf = await decode(ctx, await audio[0].arrayBuffer());
+						const { low, mid, high } = await quickSplit(buf);
+						return [
+							{ role: "bass", name: "Low end", buffer: low },
+							{ role: "music", name: "Mids", buffer: mid },
+							{ role: "hats", name: "Highs", buffer: high },
+						];
+					};
+					if (await splitterAvailable()) {
+						setSplitter(true);
+						setBusy("Splitting with local models");
+						try {
+							stems = (await splitWithLocalModels(ctx, audio[0])).stems;
+						} catch {
+							// The helper answered but could not split: fall back.
+							stems = await rough();
+						}
+					} else {
+						stems = await rough();
+					}
 				}
+				if (id !== loadSeq.current) return;
 				loadStems(eng, stems, name);
 			} catch (err) {
+				if (id !== loadSeq.current) return;
 				setLog((l) => [
 					{
 						id: logId.current++,
@@ -214,7 +231,7 @@ export const FreestyleStudio = () => {
 					...l,
 				]);
 			} finally {
-				setBusy(null);
+				if (id === loadSeq.current) setBusy(null);
 			}
 		},
 		[ensureEngine, loadStems],
@@ -244,6 +261,8 @@ export const FreestyleStudio = () => {
 		const v = voiceRef.current;
 		try {
 			await v.attachMic(ctx);
+			// A take already running picks up the mic from here on.
+			if (takeDest.current) v.takeGate?.connect(takeDest.current);
 			v.loadModel();
 		} catch (err) {
 			setVoice({ kind: "error", message: `Mic: ${(err as Error).message}` });
@@ -302,6 +321,7 @@ export const FreestyleStudio = () => {
 			return;
 		}
 		const dest = ctx.createMediaStreamDestination();
+		takeDest.current = dest;
 		engine.output.connect(dest);
 		voiceRef.current?.takeGate?.connect(dest);
 		const rec = new MediaRecorder(dest.stream);
@@ -309,7 +329,12 @@ export const FreestyleStudio = () => {
 		rec.ondataavailable = (e) => chunks.push(e.data);
 		rec.onstop = () => {
 			engine.output.disconnect(dest);
-			voiceRef.current?.takeGate?.disconnect(dest);
+			try {
+				voiceRef.current?.takeGate?.disconnect(dest);
+			} catch {
+				// mic never joined this take
+			}
+			takeDest.current = null;
 			setTake(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType })));
 			recRef.current = null;
 			setRecording(false);
@@ -565,7 +590,16 @@ export const FreestyleStudio = () => {
 						{voice.kind === "listening" && "listening… (beat ducked)"}
 						{voice.kind === "thinking" && "hearing it…"}
 						{voice.kind === "error" && (
-							<span className="text-red-300">{voice.message}</span>
+							<span className="text-red-300">
+								{voice.message}{" "}
+								<button
+									type="button"
+									className="underline hover:text-white"
+									onClick={() => void enableMic()}
+								>
+									try again
+								</button>
+							</span>
 						)}
 					</span>
 				</div>

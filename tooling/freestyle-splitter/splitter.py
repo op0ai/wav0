@@ -39,6 +39,17 @@ STEM_MODEL = "htdemucs.yaml"
 DRUM_MODEL = "MDX23C-DrumSep-aufr33-jarredou.ckpt"
 MODEL_DIR = Path.home() / ".cache" / "wav0-freestyle" / "models"
 
+# Pages allowed to send audio here. Any other site gets no CORS headers and a
+# 403 before its upload is read. Add more with --allow-origin.
+LOCAL_ORIGIN = re.compile(r"^http://(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$")
+ALLOWED_ORIGINS = {"https://wav0.app", "https://www.wav0.app"}
+
+
+def origin_allowed(origin: str | None) -> bool:
+    if origin is None:
+        return True  # not a browser page: a local tool such as curl
+    return bool(LOCAL_ORIGIN.match(origin)) or origin in ALLOWED_ORIGINS
+
 ROLE_RULES = [
     (r"\((kick)\)", "kick", "Kick"),
     (r"\((snare)\)", "snare", "Snare"),
@@ -118,10 +129,14 @@ class Handler(BaseHTTPRequestHandler):
     drums = False
 
     def cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origin = self.headers.get("Origin")
+        self.send_header("Vary", "Origin")
+        if origin is None or not origin_allowed(origin):
+            return
+        self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "content-type, x-file-name")
-        # Chrome's Private Network Access: lets an https page call localhost.
+        # Chrome's Private Network Access: lets an allowed https page call localhost.
         self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def reply(self, code: int, body: dict):
@@ -147,6 +162,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         if not self.path.startswith("/split"):
             self.reply(404, {"error": "not found"})
+            return
+        if not origin_allowed(self.headers.get("Origin")):
+            # Refuse before reading the upload, so other sites can't start work.
+            self.close_connection = True
+            self.reply(403, {"error": "origin not allowed; see --allow-origin"})
             return
         length = int(self.headers.get("content-length", "0"))
         if length <= 0 or length > 200 * 1024 * 1024:
@@ -182,7 +202,17 @@ def main():
         action="store_true",
         help="also split drums into kick/snare/hats with MDX23C DrumSep (weights state no licence)",
     )
+    ap.add_argument(
+        "--allow-origin",
+        action="append",
+        default=[],
+        metavar="URL",
+        help="also accept splits from this page origin, e.g. https://my-preview.example",
+    )
     args = ap.parse_args()
+    if shutil.which("ffmpeg") is None:
+        raise SystemExit("ffmpeg is not on PATH; install it first (see README)")
+    ALLOWED_ORIGINS.update(o.rstrip("/") for o in args.allow_origin)
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     Handler.drums = args.drumsep
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

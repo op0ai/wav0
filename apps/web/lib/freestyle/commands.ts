@@ -365,14 +365,19 @@ const PHRASE_FIXES: Array<[RegExp, string]> = [
 
 export const normalise = (text: string): string => {
 	let s = ` ${text.toLowerCase()} `;
-	s = s.replace(/[“”"!?,.;:]/g, " ");
+	// Keep clause breaks ("mute the hats, solo the bass") as a word the clause
+	// splitter knows, but leave decimals ("92.5") alone.
+	s = s.replace(/[,;]|(?<!\d)\.|\.(?!\d)/g, " then ");
+	s = s.replace(/[“”"!?:]/g, " ");
 	for (const [re, rep] of SPELLING_FIXES) s = s.replace(re, rep);
 	for (const [re, rep] of PHRASE_FIXES) s = s.replace(re, rep);
 	s = wordsToNumbers(s.replace(/\s+/g, " ").trim());
 	s = s
 		.split(" ")
 		.map((w) => repairWord(w.replace(/'s$/, "")))
-		.join(" ");
+		.join(" ")
+		.replace(/^(then )+|( then)+$/g, "")
+		.replace(/( then)+/g, " then");
 	// Snap a garbled one-to-three word utterance to the nearest short command.
 	const words = s.split(" ");
 	if (words.length <= 3 && !words.some((w) => vocab().includes(w))) {
@@ -502,6 +507,9 @@ const RULES: Rule[] = [
 				num(c, /\b(\d{2,3}) ?bpm\b/) ??
 				num(c, /\btempo (?:to )?(\d{2,3})\b/) ??
 				num(c, /\b(?:at|to) (\d{2,3})\b/);
+			// "swing to 62 percent" is a swing amount, not a tempo.
+			if (/\b(swing|shuffle|swung)\b/.test(c) && !/\bbpm\b/.test(c))
+				return null;
 			return bpm ? { type: "tempo", mode: "set", bpm } : null;
 		},
 	},

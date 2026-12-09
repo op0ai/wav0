@@ -70,6 +70,10 @@ export class VoiceControl {
 	takeGate: GainNode | null = null;
 	lastTranscribeMs = 0;
 	private ready: VoiceStatus | null = null;
+	private disposed = false;
+	private attaching: Promise<void> | null = null;
+	/** True from release until the last captured audio has arrived. */
+	private draining = false;
 
 	constructor(private readonly model = DEFAULT_ASR_MODEL) {}
 
@@ -83,12 +87,30 @@ export class VoiceControl {
 		for (const fn of this.listeners) fn(s);
 	}
 
-	/** Start the speech model download/compile. Safe to call more than once. */
+	/** Drop a worker that failed, so the next call starts a fresh one. */
+	private failWorker(message: string) {
+		this.worker?.terminate();
+		this.worker = null;
+		this.ready = null;
+		for (const w of this.waiting.values()) w.reject(new Error(message));
+		this.waiting.clear();
+		this.set({ kind: "error", message });
+	}
+
+	/**
+	 * Start the speech model download/compile. Safe to call more than once;
+	 * after a failure it starts over with a new worker.
+	 */
 	loadModel() {
-		if (this.worker) return;
+		if (this.worker || this.disposed) return;
 		this.worker = new Worker(new URL("./voice.worker.ts", import.meta.url), {
 			type: "module",
 		});
+		// A worker that fails to start reports here, not through messages.
+		this.worker.onerror = (e) => {
+			e.preventDefault?.();
+			this.failWorker(e.message || "Speech worker failed to start");
+		};
 		this.set({ kind: "loading", progress: 0 });
 		const progressByFile = new Map<string, number>();
 		this.worker.onmessage = (e: MessageEvent) => {
@@ -111,42 +133,69 @@ export class VoiceControl {
 				if (m.id !== undefined && this.waiting.has(m.id)) {
 					this.waiting.get(m.id)?.reject(new Error(m.message));
 					this.waiting.delete(m.id);
+					this.set({ kind: "error", message: m.message });
+				} else {
+					// The model itself failed to load: let a retry start over.
+					this.failWorker(m.message);
 				}
-				this.set({ kind: "error", message: m.message });
 			}
 		};
 		this.worker.postMessage({ type: "load", model: this.model });
 	}
 
 	/** Ask for the mic and wire it into the engine's context. */
-	async attachMic(ctx: AudioContext) {
-		if (this.stream) return;
-		this.ctx = ctx;
-		this.stream = await navigator.mediaDevices.getUserMedia({
+	attachMic(ctx: AudioContext): Promise<void> {
+		if (this.stream) return Promise.resolve();
+		this.attaching ??= this.wireMic(ctx).finally(() => {
+			this.attaching = null;
+		});
+		return this.attaching;
+	}
+
+	private async wireMic(ctx: AudioContext) {
+		const stream = await navigator.mediaDevices.getUserMedia({
 			audio: {
 				echoCancellation: true,
 				noiseSuppression: true,
 				autoGainControl: true,
 			},
 		});
-		const url = URL.createObjectURL(
-			new Blob([CAPTURE_WORKLET], { type: "text/javascript" }),
-		);
-		await ctx.audioWorklet.addModule(url);
-		URL.revokeObjectURL(url);
-		const mic = ctx.createMediaStreamSource(this.stream);
-		this.capture = new AudioWorkletNode(ctx, "freestyle-capture");
-		this.capture.port.onmessage = (e) =>
-			this.chunks.push(e.data as Float32Array);
-		const sink = ctx.createGain();
-		sink.gain.value = 0;
-		mic.connect(this.capture).connect(sink).connect(ctx.destination);
-		this.takeGate = ctx.createGain();
-		mic.connect(this.takeGate);
+		const release = () => {
+			for (const t of stream.getTracks()) t.stop();
+		};
+		// The page may have closed while the permission prompt was open.
+		if (this.disposed || ctx.state === "closed") {
+			release();
+			throw new Error("Freestyle closed before the mic was ready");
+		}
+		try {
+			const url = URL.createObjectURL(
+				new Blob([CAPTURE_WORKLET], { type: "text/javascript" }),
+			);
+			await ctx.audioWorklet.addModule(url);
+			URL.revokeObjectURL(url);
+			if (this.disposed) throw new Error("Freestyle closed");
+			const mic = ctx.createMediaStreamSource(stream);
+			const capture = new AudioWorkletNode(ctx, "freestyle-capture");
+			capture.port.onmessage = (e) => this.chunks.push(e.data as Float32Array);
+			const sink = ctx.createGain();
+			sink.gain.value = 0;
+			mic.connect(capture).connect(sink).connect(ctx.destination);
+			const gate = ctx.createGain();
+			mic.connect(gate);
+			this.ctx = ctx;
+			this.stream = stream;
+			this.capture = capture;
+			this.takeGate = gate;
+		} catch (err) {
+			release();
+			throw err;
+		}
 	}
 
 	beginCommand() {
-		if (!this.capture || !this.ctx) return false;
+		// Wait for the last command's audio to drain before starting another.
+		if (!this.capture || !this.ctx || this.draining) return false;
 		this.chunks = [];
 		this.capture.port.postMessage(true);
 		this.takeGate?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01);
@@ -160,9 +209,13 @@ export class VoiceControl {
 		this.capture.port.postMessage(false);
 		this.takeGate?.gain.setTargetAtTime(1, this.ctx.currentTime + 0.05, 0.02);
 		// Let the last chunk arrive.
-		await new Promise((r) => setTimeout(r, 60));
-		const audio = await resampleTo16k(this.chunks, this.ctx.sampleRate);
+		this.draining = true;
+		const chunks = await new Promise<Float32Array[]>((r) =>
+			setTimeout(() => r(this.chunks), 60),
+		);
 		this.chunks = [];
+		this.draining = false;
+		const audio = await resampleTo16k(chunks, this.ctx.sampleRate);
 		if (audio.length < 16000 * 0.25) {
 			this.set(this.readyStatus());
 			return "";
@@ -192,6 +245,7 @@ export class VoiceControl {
 	}
 
 	dispose() {
+		this.disposed = true;
 		this.worker?.terminate();
 		this.worker = null;
 		for (const t of this.stream?.getTracks() ?? []) t.stop();

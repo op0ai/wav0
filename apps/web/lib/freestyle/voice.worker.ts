@@ -35,26 +35,39 @@ const load = async (model: string) => {
 		).gpu
 			?.requestAdapter()
 			.catch(() => null));
-	const device = hasGpu ? "webgpu" : "wasm";
-	const dtype = hasGpu
-		? { encoder_model: "fp32", decoder_model_merged: "q4" }
-		: "q8";
 	const started = performance.now();
-	const fn = (await pipeline("automatic-speech-recognition", model, {
-		device,
-		// biome-ignore lint/suspicious/noExplicitAny: dtype is a union in the lib types
-		dtype: dtype as any,
-		progress_callback: (p: {
-			status: string;
-			file?: string;
-			progress?: number;
-		}) => {
-			if (p.status === "progress")
-				post({ type: "progress", file: p.file, progress: p.progress });
-		},
-	})) as unknown as AsrFn;
-	// Warm up so the first real command is fast.
-	await fn(new Float32Array(16000));
+	const build = async (device: "webgpu" | "wasm") => {
+		const dtype =
+			device === "webgpu"
+				? { encoder_model: "fp32", decoder_model_merged: "q4" }
+				: "q8";
+		const fn = (await pipeline("automatic-speech-recognition", model, {
+			device,
+			// biome-ignore lint/suspicious/noExplicitAny: dtype is a union in the lib types
+			dtype: dtype as any,
+			progress_callback: (p: {
+				status: string;
+				file?: string;
+				progress?: number;
+			}) => {
+				if (p.status === "progress")
+					post({ type: "progress", file: p.file, progress: p.progress });
+			},
+		})) as unknown as AsrFn;
+		// Warm up so the first real command is fast.
+		await fn(new Float32Array(16000));
+		return fn;
+	};
+	let device: "webgpu" | "wasm" = hasGpu ? "webgpu" : "wasm";
+	let fn: AsrFn;
+	try {
+		fn = await build(device);
+	} catch (err) {
+		// A GPU adapter can exist and still fail to run the model.
+		if (device !== "webgpu") throw err;
+		device = "wasm";
+		fn = await build(device);
+	}
 	asr = fn;
 	post({
 		type: "ready",

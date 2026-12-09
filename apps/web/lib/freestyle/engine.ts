@@ -112,6 +112,9 @@ type Stem = {
 	stretched: AudioBuffer;
 	stretchedFor: number;
 	nodes: StemNodes;
+	/** Mute gain last scheduled (1 open, 0 closed) and its version. */
+	muteTarget: number;
+	muteSeq: number;
 };
 
 export class FreestyleEngine {
@@ -138,8 +141,13 @@ export class FreestyleEngine {
 	private nextStepTime = 0;
 	private startTime = 0;
 	private playing = false;
-	private pending: Array<{ grid: "beat" | "bar"; run: (t: number) => void }> =
-		[];
+	private pending: Array<{
+		grid: "beat" | "bar";
+		run: (t: number) => void;
+		tempo?: boolean;
+	}> = [];
+	/** A tempo change waiting for the next bar, so every stem switches at once. */
+	private pendingBpm: number | null = null;
 	private listeners = new Set<() => void>();
 
 	constructor(ctx: BaseAudioContext) {
@@ -188,6 +196,7 @@ export class FreestyleEngine {
 		}
 		this.loop = loop;
 		this.bpm = loop.bpm;
+		this.pendingBpm = null;
 		this.swing = 50;
 		this.solo = null;
 		this.cut = false;
@@ -218,11 +227,44 @@ export class FreestyleEngine {
 				stretched: source,
 				stretchedFor: loop.bpm,
 				nodes: this.buildNodes(),
+				muteTarget: 1,
+				muteSeq: 0,
 			};
 		});
 		this.trim.gain.value = this.loudnessTrim();
 		this.history = [];
 		this.initial = this.serialize();
+		this.applyAll(this.ctx.currentTime, true);
+		this.emit();
+	}
+
+	/**
+	 * Re-cut the same stems on a corrected loop grid (the tempo was read as
+	 * half or double) and keep the mix, swing, solo, cut and undo history.
+	 */
+	regrid(inputs: StemInput[], loop: LoopSpec) {
+		const factor = loop.bpm / this.loop.bpm;
+		const scale = (json: string) => {
+			const snap = JSON.parse(json) as { bpm: number };
+			snap.bpm = Math.round(snap.bpm * factor * 10) / 10;
+			return JSON.stringify(snap);
+		};
+		const mix = new Map(this.stems.map((s) => [s.state.id, { ...s.state }]));
+		const history = this.history.map(scale);
+		const initial = scale(this.initial);
+		const { swing, solo, cut } = this;
+		const bpm = (this.pendingBpm ?? this.bpm) * factor;
+		this.load(inputs, loop);
+		for (const s of this.stems) {
+			const kept = mix.get(s.state.id);
+			if (kept) s.state = { ...kept, name: s.state.name, role: s.state.role };
+		}
+		this.swing = swing;
+		this.solo = solo;
+		this.cut = cut;
+		this.history = history;
+		this.initial = initial;
+		this.setBpm(bpm);
 		this.applyAll(this.ctx.currentTime, true);
 		this.emit();
 	}
@@ -283,7 +325,7 @@ export class FreestyleEngine {
 		return {
 			stems: this.stems.map((s) => ({ ...s.state })),
 			sourceBpm: this.loop.bpm,
-			bpm: this.bpm,
+			bpm: this.pendingBpm ?? this.bpm,
 			swing: this.swing,
 			solo: this.solo ? [...this.solo] : null,
 			cut: this.cut,
@@ -310,7 +352,7 @@ export class FreestyleEngine {
 	private serialize() {
 		return JSON.stringify({
 			stems: this.stems.map((s) => s.state),
-			bpm: this.bpm,
+			bpm: this.pendingBpm ?? this.bpm,
 			swing: this.swing,
 			solo: this.solo,
 			cut: this.cut,
@@ -449,16 +491,17 @@ export class FreestyleEngine {
 				break;
 			case "tempo": {
 				const base = this.loop.bpm;
+				const now = this.pendingBpm ?? this.bpm;
 				const next =
 					a.mode === "half"
-						? this.bpm / 2
+						? now / 2
 						: a.mode === "double"
-							? this.bpm * 2
+							? now * 2
 							: a.mode === "normal"
 								? base
 								: a.mode === "set"
 									? (a.bpm ?? base)
-									: this.bpm + (a.by ?? 0);
+									: now + (a.by ?? 0);
 				// Keep the stretch inside a range that still sounds like music.
 				this.setBpm(clamp(next, base / 2.5, base * 2.2));
 				break;
@@ -483,25 +526,35 @@ export class FreestyleEngine {
 		}
 	}
 
-	/** Change tempo, re-stretching stems so pitch stays put. */
+	/**
+	 * Change tempo, re-stretching stems so pitch stays put. While playing, the
+	 * change lands on the next bar for every stem at once, so drums and the
+	 * bar-long parts never drift apart.
+	 */
 	setBpm(bpm: number) {
 		const target = Math.round(bpm * 10) / 10;
-		if (target === this.bpm) return;
+		if (target === (this.pendingBpm ?? this.bpm)) return;
 		const ratio = this.loop.bpm / target;
-		for (const s of this.stems) {
-			if (s.stretchedFor !== target) {
-				s.stretched = stretchBuffer(this.ctx, s.source, ratio);
+		const next = this.stems.map((s) =>
+			s.stretchedFor === target
+				? s.stretched
+				: stretchBuffer(this.ctx, s.source, ratio),
+		);
+		const commit = () => {
+			this.stems.forEach((s, i) => {
+				s.stretched = next[i];
 				s.stretchedFor = target;
-			}
+			});
+			this.bpm = target;
+			this.pendingBpm = null;
+		};
+		if (!this.playing) {
+			commit();
+			return;
 		}
-		// Keep the bar position when the step length changes mid-play.
-		if (this.playing && this.ctx instanceof AudioContext) {
-			this.nextStepTime = Math.max(
-				this.nextStepTime,
-				this.ctx.currentTime + 0.02,
-			);
-		}
-		this.bpm = target;
+		this.pendingBpm = target;
+		this.pending = this.pending.filter((p) => p.grid !== "bar" || !p.tempo);
+		this.pending.push({ grid: "bar", run: commit, tempo: true });
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -555,26 +608,21 @@ export class FreestyleEngine {
 				n.panner.positionZ.setTargetAtTime(p.z, t, tc * 2);
 			}
 		}
-		// Mutes, solo and cut wait for the grid so the groove never trips.
-		const updateMutes = (at: number) => {
-			for (const stem of this.stems) {
-				stem.nodes.mute.gain.setTargetAtTime(
-					this.audible(stem.state) ? 1 : 0,
-					at,
-					0.006,
-				);
-			}
-		};
-		if (immediate || !this.playing) {
-			updateMutes(t);
-		} else {
-			const comingBack = this.stems.some(
-				(st) => this.audible(st.state) && st.nodes.mute.gain.value < 0.5,
-			);
-			this.pending.push({
-				grid: comingBack && !this.cut ? "bar" : "beat",
-				run: updateMutes,
-			});
+		// Mutes, solo and cut wait for the grid so the groove never trips:
+		// a part drops on the next beat and comes back on the next bar. Each
+		// change carries its own target, and a later change to the same stem
+		// cancels an earlier one that has not landed yet.
+		for (const stem of this.stems) {
+			const want = this.audible(stem.state) ? 1 : 0;
+			if (!immediate && this.playing && want === stem.muteTarget) continue;
+			stem.muteTarget = want;
+			const seq = ++stem.muteSeq;
+			const land = (at: number) => {
+				if (stem.muteSeq === seq)
+					stem.nodes.mute.gain.setTargetAtTime(want, at, 0.006);
+			};
+			if (immediate || !this.playing) land(t);
+			else this.pending.push({ grid: want === 1 ? "bar" : "beat", run: land });
 		}
 	}
 
@@ -627,6 +675,8 @@ export class FreestyleEngine {
 				}
 			}
 			this.live.clear();
+			// A tempo change still waiting for its bar applies now.
+			for (const p of this.pending) if (p.tempo) p.run(t);
 			this.pending = [];
 			this.applyAll(t, true);
 		}
@@ -649,7 +699,6 @@ export class FreestyleEngine {
 	/** Schedule one 16th step of every stem at time t. Public for offline use. */
 	scheduleStep(step: number, t: number) {
 		const li = step % this.totalSteps;
-		const sd = this.stepDur;
 
 		if (li % 4 === 0 && this.pending.length > 0) {
 			const isBar = li % 16 === 0;
@@ -660,6 +709,8 @@ export class FreestyleEngine {
 			}
 			this.pending = keep;
 		}
+		// Read the step length after a queued tempo change has landed.
+		const sd = this.stepDur;
 
 		for (const stem of this.stems) {
 			const s = stem.state;

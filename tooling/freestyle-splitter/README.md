@@ -2,6 +2,10 @@
 
 A small local server that splits one beat into parts for `/freestyle`.
 
+It needs FFmpeg on your `PATH` (`brew install ffmpeg`, `sudo apt install
+ffmpeg`, or `winget install ffmpeg`); check with `ffmpeg -version`. The
+splitter refuses to start without it.
+
 ```sh
 uv run tooling/freestyle-splitter/splitter.py
 # or
@@ -22,3 +26,7 @@ parts are left out.
 Models download once to `~/.cache/wav0-freestyle/models`. Audio stays on the
 machine. On a 4-core Linux CPU a 25-second beat took about 2 minutes; Apple
 Silicon and CUDA builds of audio-separator are much faster.
+
+Only pages on `localhost`, `127.0.0.1` and `wav0.app` can send it audio; any
+other site is refused before its upload is read. To use it from another page,
+such as your own preview, add `--allow-origin https://your.page`.

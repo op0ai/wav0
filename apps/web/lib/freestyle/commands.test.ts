@@ -126,6 +126,9 @@ describe("tempo and feel", () => {
 		expect(first("more swing")).toEqual({ type: "swing", by: 6 });
 		expect(first("less swing")).toEqual({ type: "swing", by: -6 });
 		expect(first("swing 62 percent")).toEqual({ type: "swing", to: 62 });
+		expect(parseCommand("Swing to 62 percent.").actions).toEqual([
+			{ type: "swing", to: 62 },
+		]);
 		expect(first("make it drunk like dilla")).toEqual({
 			type: "swing",
 			to: 66,
@@ -259,4 +262,20 @@ describe("misheard speech", () => {
 			expect(parseCommand(heard).actions[0]?.type).toBe(type as Action["type"]);
 		});
 	}
+});
+
+describe("clause breaks from punctuation", () => {
+	test("a comma separates two commands", () => {
+		expect(parseCommand("Mute the hats, solo the bass").actions).toEqual([
+			{ type: "mute", targets: ["hats"], on: true },
+			{ type: "solo", targets: ["bass"] },
+		]);
+	});
+	test("a decimal stays one number", () => {
+		expect(normalise("tempo 92.5")).toBe("tempo 92.5");
+	});
+	test("a trailing full stop adds no clause", () => {
+		expect(parseCommand("Undo.").actions).toEqual([{ type: "undo" }]);
+		expect(parseCommand("Undo.").unknown).toEqual([]);
+	});
 });
