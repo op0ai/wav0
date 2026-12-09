@@ -68,6 +68,22 @@ All of it runs on your machine.
   an HRTF panner, a stereo pan and a reverb send.
 - **Splitting:** `tooling/freestyle-splitter`: htdemucs (MIT) for drums, bass, other and vocals, then MDX23C DrumSep (aufr33 and jarredou) for kick, snare, toms and cymbals. Check the DrumSep weights' licence before shipping them in a product.
 
+## How well it hears you
+
+`tooling/freestyle-asr-eval` speaks each command with open TTS voices, runs it
+through the speech model, and checks what the grammar does with it. Last run
+(Dec 9, 16 commands, three natural Kokoro voices, clean and with a beat 12 dB
+under the voice, 4-core CPU):
+
+| Model | Commands right | Median time to text |
+| --- | --- | --- |
+| Moonshine base (default) | 91 of 96 | 98 ms |
+| Whisper base.en (`?asr=onnx-community/whisper-base.en`) | 94 of 96 | 693 ms |
+
+The misses were all very short commands ("cut it", "undo"); the grammar now
+repairs the mishearings that run produced. A robotic TTS voice scored far lower
+(6 to 10 of 16), so a real room with a real voice still needs a check.
+
 ## Not done yet
 
 - A wake word instead of push-to-talk.

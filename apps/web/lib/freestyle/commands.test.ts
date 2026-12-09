@@ -250,6 +250,9 @@ describe("misheard speech", () => {
 		["Just the grums.", "solo"],
 		["Make the kids darker.", "filter"],
 		["More river bonacere.", "reverb"],
+		["Caught in", "cut"],
+		["Codied", "cut"],
+		["And you", "undo"],
 	];
 	for (const [heard, type] of cases) {
 		test(heard, () => {

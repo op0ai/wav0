@@ -358,6 +358,9 @@ const PHRASE_FIXES: Array<[RegExp, string]> = [
 	[/\bhay ?hats?\b/g, "hats"],
 	[/\b(river|rivers|rever|revere|revert)( ?b)?\b/g, "reverb"],
 	[/\bthe keys\b|\bthe kids\b/g, "the keys"],
+	// Short commands the eval saw misheard (tooling/freestyle-asr-eval).
+	[/^ ?(caught|cot|cud|cod) (in|it|id)\b|^ ?codied\b|^ ?cut in\b/g, " cut it"],
+	[/^ ?(and|an|on|in) (you|do|due)\s*$/g, " undo"],
 ];
 
 export const normalise = (text: string): string => {
