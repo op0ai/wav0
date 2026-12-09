@@ -365,11 +365,13 @@ const PHRASE_FIXES: Array<[RegExp, string]> = [
 
 export const normalise = (text: string): string => {
 	let s = ` ${text.toLowerCase()} `;
+	// Abbreviations with dots ("b.p.m.") first, before dots mean anything else.
+	s = s.replace(/\bb\.p\.m\b\.?/g, "bpm");
+	// Drop end-of-sentence punctuation so anchored repairs ("and you.") still
+	// see the end of the phrase.
+	s = s.replace(/[\s,;.!?]+$/, " ");
 	// Keep clause breaks ("mute the hats, solo the bass") as a word the clause
 	// splitter knows, but leave decimals ("92.5") alone.
-	// Drop end-of-sentence punctuation first so anchored repairs ("and you.")
-	// still see the end of the phrase.
-	s = s.replace(/[\s,;.!?]+$/, " ");
 	s = s.replace(/[,;]|(?<!\d)\.|\.(?!\d)/g, " then ");
 	s = s.replace(/[“”"!?:]/g, " ");
 	for (const [re, rep] of SPELLING_FIXES) s = s.replace(re, rep);
@@ -504,12 +506,12 @@ const RULES: Rule[] = [
 		build: () => ({ type: "tempo", mode: "normal" }),
 	},
 	{
-		test: /\b(\d{2,3}) ?bpm\b|\btempo (to )?\d{2,3}\b|\b(at|to) \d{2,3}\b/,
+		test: /\b(\d{2,3}(?:\.\d)?) ?bpm\b|\btempo (to )?\d{2,3}\b|\b(at|to) \d{2,3}\b/,
 		build: (c) => {
 			const bpm =
-				num(c, /\b(\d{2,3}) ?bpm\b/) ??
-				num(c, /\btempo (?:to )?(\d{2,3})\b/) ??
-				num(c, /\b(?:at|to) (\d{2,3})\b/);
+				num(c, /\b(\d{2,3}(?:\.\d)?) ?bpm\b/) ??
+				num(c, /\btempo (?:to )?(\d{2,3}(?:\.\d)?)\b/) ??
+				num(c, /\b(?:at|to) (\d{2,3}(?:\.\d)?)\b/);
 			// "swing to 62 percent" is a swing amount, not a tempo.
 			if (/\b(swing|shuffle|swung)\b/.test(c) && !/\bbpm\b/.test(c))
 				return null;
@@ -710,7 +712,7 @@ const actionTargets = (a: Action): Target[] | null =>
 
 const splitClauses = (s: string): string[] =>
 	s
-		.split(/\s*(?:,|;|\.|\band then\b|\bthen\b|\band\b|\balso\b|\bplus\b)\s*/)
+		.split(/\s*(?:,|;|\band then\b|\bthen\b|\band\b|\balso\b|\bplus\b)\s*/)
 		.map((c) => c.trim())
 		.filter((c) => c.length > 0);
 

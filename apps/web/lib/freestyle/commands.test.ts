@@ -274,6 +274,19 @@ describe("clause breaks from punctuation", () => {
 	});
 	test("a decimal stays one number", () => {
 		expect(normalise("tempo 92.5")).toBe("tempo 92.5");
+		expect(parseCommand("Tempo 92.5").actions).toEqual([
+			{ type: "tempo", mode: "set", bpm: 92.5 },
+		]);
+		expect(parseCommand("Tempo 92.5").unknown).toEqual([]);
+	});
+	test("a dotted abbreviation is not a clause break", () => {
+		expect(parseCommand("90 b.p.m.").actions).toEqual([
+			{ type: "tempo", mode: "set", bpm: 90 },
+		]);
+		expect(parseCommand("Ninety b.p.m, then drop the hats").actions).toEqual([
+			{ type: "tempo", mode: "set", bpm: 90 },
+			{ type: "mute", targets: ["hats"], on: true },
+		]);
 	});
 	test("a trailing full stop adds no clause", () => {
 		expect(parseCommand("Undo.").actions).toEqual([{ type: "undo" }]);
