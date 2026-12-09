@@ -283,6 +283,10 @@ describe("clause breaks from punctuation", () => {
 		expect(parseCommand("90 b.p.m.").actions).toEqual([
 			{ type: "tempo", mode: "set", bpm: 90 },
 		]);
+		expect(parseCommand("90 b.p.m. Drop the hats").actions).toEqual([
+			{ type: "tempo", mode: "set", bpm: 90 },
+			{ type: "mute", targets: ["hats"], on: true },
+		]);
 		expect(parseCommand("Ninety b.p.m, then drop the hats").actions).toEqual([
 			{ type: "tempo", mode: "set", bpm: 90 },
 			{ type: "mute", targets: ["hats"], on: true },

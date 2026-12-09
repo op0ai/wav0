@@ -365,8 +365,9 @@ const PHRASE_FIXES: Array<[RegExp, string]> = [
 
 export const normalise = (text: string): string => {
 	let s = ` ${text.toLowerCase()} `;
-	// Abbreviations with dots ("b.p.m.") first, before dots mean anything else.
-	s = s.replace(/\bb\.p\.m\b\.?/g, "bpm");
+	// Abbreviations with dots ("b.p.m.") first; a dot after one still ends the
+	// sentence.
+	s = s.replace(/\bb\.p\.m\b/g, "bpm");
 	// Drop end-of-sentence punctuation so anchored repairs ("and you.") still
 	// see the end of the phrase.
 	s = s.replace(/[\s,;.!?]+$/, " ");
