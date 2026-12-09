@@ -101,7 +101,7 @@ export class VoiceControl {
 	 * Start the speech model download/compile. Safe to call more than once;
 	 * after a failure it starts over with a new worker.
 	 */
-	loadModel() {
+	loadModel(device?: "wasm") {
 		if (this.worker || this.disposed) return;
 		this.worker = new Worker(new URL("./voice.worker.ts", import.meta.url), {
 			type: "module",
@@ -133,14 +133,22 @@ export class VoiceControl {
 				if (m.id !== undefined && this.waiting.has(m.id)) {
 					this.waiting.get(m.id)?.reject(new Error(m.message));
 					this.waiting.delete(m.id);
-					this.set({ kind: "error", message: m.message });
+					// A command caught by a WebGPU failure is dropped quietly; the
+					// WASM retry below shows its own status.
+					if (!m.retryWasm) this.set({ kind: "error", message: m.message });
+				} else if (m.retryWasm && device !== "wasm") {
+					// WebGPU could not run the model: start over on WASM in a
+					// fresh worker.
+					this.worker?.terminate();
+					this.worker = null;
+					this.loadModel("wasm");
 				} else {
 					// The model itself failed to load: let a retry start over.
 					this.failWorker(m.message);
 				}
 			}
 		};
-		this.worker.postMessage({ type: "load", model: this.model });
+		this.worker.postMessage({ type: "load", model: this.model, device });
 	}
 
 	/** Ask for the mic and wire it into the engine's context. */

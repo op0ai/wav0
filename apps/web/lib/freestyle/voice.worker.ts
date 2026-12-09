@@ -10,7 +10,7 @@
 import { env, pipeline } from "@huggingface/transformers";
 
 type Req =
-	| { type: "load"; model: string }
+	| { type: "load"; model: string; device?: "wasm" }
 	| { type: "transcribe"; id: number; audio: Float32Array };
 
 type AsrFn = (
@@ -25,8 +25,12 @@ let loading: Promise<void> | null = null;
 
 const post = (msg: unknown) => (self as unknown as Worker).postMessage(msg);
 
-const load = async (model: string) => {
+/** WebGPU failed to build or warm the model; the page retries in a new worker. */
+class GpuFailed extends Error {}
+
+const load = async (model: string, forceWasm = false) => {
 	const hasGpu =
+		!forceWasm &&
 		"gpu" in navigator &&
 		!!(await (
 			navigator as Navigator & {
@@ -58,15 +62,16 @@ const load = async (model: string) => {
 		await fn(new Float32Array(16000));
 		return fn;
 	};
-	let device: "webgpu" | "wasm" = hasGpu ? "webgpu" : "wasm";
+	const device: "webgpu" | "wasm" = hasGpu ? "webgpu" : "wasm";
 	let fn: AsrFn;
 	try {
 		fn = await build(device);
 	} catch (err) {
-		// A GPU adapter can exist and still fail to run the model.
-		if (device !== "webgpu") throw err;
-		device = "wasm";
-		fn = await build(device);
+		// A GPU adapter can exist and still fail to run the model. Let the page
+		// start a clean worker on WASM rather than reuse this one.
+		if (device === "webgpu")
+			throw new GpuFailed(String((err as Error)?.message ?? err));
+		throw err;
 	}
 	asr = fn;
 	post({
@@ -81,7 +86,7 @@ self.onmessage = async (e: MessageEvent<Req>) => {
 	const msg = e.data;
 	try {
 		if (msg.type === "load") {
-			loading ??= load(msg.model);
+			loading ??= load(msg.model, msg.device === "wasm");
 			await loading;
 			return;
 		}
@@ -106,6 +111,7 @@ self.onmessage = async (e: MessageEvent<Req>) => {
 			type: "error",
 			id: "id" in msg ? msg.id : undefined,
 			message: String((err as Error)?.message ?? err),
+			retryWasm: err instanceof GpuFailed,
 		});
 	}
 };
