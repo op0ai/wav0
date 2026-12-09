@@ -10,7 +10,9 @@ beat with open-weight models and sends the stems back. Nothing leaves the box
 except the one-time model download.
 
   1. htdemucs (Demucs v4, MIT): drums / bass / other / vocals
-  2. MDX23C DrumSep: drums -> kick / snare / toms / hats / ride / crash
+  2. Optional, with --drumsep: MDX23C DrumSep splits drums into
+     kick / snare / toms / hats / ride / crash. Its weights state no licence,
+     so it is off by default; check the terms before you turn it on.
 
 Run:  uv run tooling/freestyle-splitter/splitter.py
   or: pip install "audio-separator[cpu]" soundfile audioread && python splitter.py
@@ -113,7 +115,7 @@ def split(audio_path: Path, work: Path, drums: bool) -> list[dict]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    drums = True
+    drums = False
 
     def cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -175,10 +177,14 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=7869)
-    ap.add_argument("--no-drumsep", action="store_true", help="skip the kick/snare/hats split")
+    ap.add_argument(
+        "--drumsep",
+        action="store_true",
+        help="also split drums into kick/snare/hats with MDX23C DrumSep (weights state no licence)",
+    )
     args = ap.parse_args()
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    Handler.drums = not args.no_drumsep
+    Handler.drums = args.drumsep
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"wav0 freestyle splitter on http://127.0.0.1:{args.port} (models in {MODEL_DIR})")
     server.serve_forever()

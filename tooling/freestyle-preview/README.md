@@ -10,7 +10,6 @@ cd tooling/freestyle-preview
 bun run build && bun run pack
 ```
 
-`dist-worker/worker.js` is committed so it can be deployed from the branch
-through the op0 Executor's Cloudflare connection (worker
-`wav0-freestyle-preview` on the op0/cordrun account, served on its
-workers.dev subdomain). Rebuild and commit it when Freestyle changes.
+Deploy `dist-worker/worker.js` as a module Worker (for example with
+`wrangler deploy dist-worker/worker.js --name <your-worker>`). The build output
+is not committed; rebuild it when Freestyle changes.

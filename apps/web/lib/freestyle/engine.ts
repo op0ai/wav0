@@ -207,6 +207,10 @@ export class FreestyleEngine {
 				behind: false,
 				orbit: false,
 				...DEFAULTS[inp.role],
+				// A whole drum kit (no kick/snare/hats split) sits in the middle.
+				...(inp.role === "perc" && /^drums?$/i.test(inp.name.trim())
+					? { pan: 0, distance: 2.4, height: 0 }
+					: {}),
 			};
 			return {
 				state,

@@ -66,7 +66,7 @@ All of it runs on your machine.
   off-beats), everything else in bar slices. Tempo changes use a WSOLA stretch,
   so the pitch stays. Each part goes through mute, level, high-pass, low-pass,
   an HRTF panner, a stereo pan and a reverb send.
-- **Splitting:** `tooling/freestyle-splitter`: htdemucs (MIT) for drums, bass, other and vocals, then MDX23C DrumSep (aufr33 and jarredou) for kick, snare, toms and cymbals. Check the DrumSep weights' licence before shipping them in a product.
+- **Splitting:** `tooling/freestyle-splitter`: htdemucs (MIT) for drums, bass, other and vocals. With `--drumsep` it also runs MDX23C DrumSep (aufr33 and jarredou) for kick, snare, toms and cymbals; that is off by default because the DrumSep weights state no licence.
 
 ## How well it hears you
 
