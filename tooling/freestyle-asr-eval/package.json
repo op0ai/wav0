@@ -8,6 +8,7 @@
 	},
 	"dependencies": {
 		"@huggingface/transformers": "4.3.2",
-		"tsx": "^4.19.0"
+		"tsx": "^4.19.0",
+		"kokoro-js": "1.2.1"
 	}
 }

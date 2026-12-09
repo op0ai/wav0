@@ -52,19 +52,31 @@ const beat = new Float32Array(16000 * 20);
 	for (const v of beat) p = Math.max(p, Math.abs(v));
 	for (let i = 0; i < beat.length; i++) beat[i] /= p * 2;
 }
-// Two open TTS voices: MMS (rough) and SpeechT5 (closer to a person).
-const SPEAKER =
-	"https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/speaker_embeddings.bin";
-const voices: Array<[string, (t: string) => Promise<any>]> = [];
+// Two open TTS voices: MMS (rough, robotic) and Kokoro (natural, Apache-2.0).
+const to16k = (x: Float32Array, sr: number) => {
+	if (sr === 16000) return x;
+	const n = Math.floor((x.length * 16000) / sr);
+	const out = new Float32Array(n);
+	for (let i = 0; i < n; i++) {
+		const p = (i * sr) / 16000;
+		const j = Math.floor(p);
+		out[i] = x[j] + ((x[j + 1] ?? x[j]) - x[j]) * (p - j);
+	}
+	return out;
+};
+const voices: Array<[string, (t: string) => Promise<Float32Array>]> = [];
 {
-	const mms: any = await pipeline("text-to-speech", "Xenova/mms-tts-eng", {
-		dtype: "fp32",
-	});
-	voices.push(["mms", (t) => mms(t)]);
-	const t5: any = await pipeline("text-to-speech", "Xenova/speecht5_tts", {
-		dtype: "fp32",
-	});
-	voices.push(["speecht5", (t) => t5(t, { speaker_embeddings: SPEAKER })]);
+	const mms: any = await pipeline("text-to-speech", "Xenova/mms-tts-eng", { dtype: "fp32" });
+	voices.push(["mms", async (t) => { const o = await mms(t); return to16k(o.audio, o.sampling_rate); }]);
+	const { KokoroTTS } = await import("kokoro-js");
+	const kokoro = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8" });
+	for (const v of ["am_michael", "af_heart"]) {
+		voices.push([`kokoro-${v}`, async (t) => {
+			const o: any = await kokoro.generate(t, { voice: v as any });
+			return to16k(o.audio, o.sampling_rate);
+		}]);
+	}
+})]);
 }
 const results: any[] = [];
 for (const model of (
@@ -79,10 +91,7 @@ for (const model of (
 		for (const bleedDb of [-99, -12]) {
 			let ok = 0;
 			for (const [phrase, expect] of CASES) {
-				const sp: any = await tts(phrase);
-				const audio: Float32Array = sp.audio;
-				if (sp.sampling_rate !== 16000)
-					throw new Error("sr " + sp.sampling_rate);
+				const audio: Float32Array = await tts(phrase);
 				// pad 0.2s each side, mix the beat under it (ducked beat bleeding into the mic)
 				const pad = 3200;
 				const a = new Float32Array(audio.length + pad * 2);
@@ -125,7 +134,7 @@ for (const model of (
 				);
 			}
 			console.log(
-				`SUMMARY ${model} bleed ${bleedDb}dB: ${ok}/${CASES.length} load ${loadMs}ms`,
+				`SUMMARY ${model} ${voice} bleed ${bleedDb}dB: ${ok}/${CASES.length} load ${loadMs}ms`,
 			);
 		}
 }
