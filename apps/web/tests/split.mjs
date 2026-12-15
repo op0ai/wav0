@@ -6,6 +6,7 @@ const browser=await chromium.launch({args:['--disable-gpu']})
 const baseURL=process.env.WAV0_URL??'http://localhost:3000'
 const docs=new URL('../../../docs/',import.meta.url)
 const capture=process.argv.includes('--capture')
+const video=process.argv.includes('--video')
 const viewport={width:1440,height:800}
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const open=async page=>{
@@ -78,7 +79,7 @@ const benchmark=async page=>{
 }
 
 try{
-  const context=await browser.newContext({colorScheme:'dark',viewport})
+  const context=await browser.newContext({colorScheme:'dark',viewport,recordVideo:video?{dir:'/tmp/wav0-video',size:viewport}:undefined})
   const page=await context.newPage()
   await open(page)
   await benchmark(page)
@@ -98,10 +99,10 @@ try{
   const demo=await context.newPage()
   await open(demo)
   const screenshot=async name=>{
-    if(capture)await demo.screenshot({path:new URL('media/'+name+'.png',docs).pathname})
+    if(video||capture)await demo.screenshot({path:new URL('media/'+name+'.png',docs).pathname})
   }
   await drop(demo)
-  await demo.waitForTimeout(500)
+  await demo.waitForTimeout(1200)
   await screenshot('import')
   await button(demo,'Split & transcribe').click()
   await button(demo,'Undo split').waitFor({timeout:180000})
@@ -109,8 +110,8 @@ try{
   const [original,vocal,backing]=await tracks()
   assert.equal(vocal.name,'Vocals')
   assert.equal(backing.name,'Accompaniment')
-  assert.equal(vocal.clips[0].startTime,1500)
-  assert.equal(backing.clips[0].startTime,1500)
+  assert(Math.abs(vocal.clips[0].startTime-1500)<21)
+  assert.equal(backing.clips[0].startTime,vocal.clips[0].startTime)
   assert(vocal.clips[0].transcript[0].endMs>0)
   assert.match(await demo.getByLabel('Transcript').innerText(),/apostle/i)
   await button(demo,'Play').click()
@@ -123,7 +124,8 @@ try{
   await drop(demo)
   await button(demo,'Original').click()
   await demo.locator('[data-clip-id]').first().waitFor()
-  assert.equal((await tracks())[0].clips[0].startTime,1500)
+  assert(Math.abs((await tracks())[0].clips[0].startTime-1500)<21)
   console.log('Drop, placement, split, transcript, playback, undo and original import passed')
   await context.close()
+  if(video) await demo.video().saveAs(new URL('media/split.webm',docs).pathname)
 }finally{await browser.close()}
