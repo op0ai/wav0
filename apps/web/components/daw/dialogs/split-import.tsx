@@ -134,7 +134,7 @@ export const SplitImport = () => {
 			>
 				<DialogContent
 					showCloseButton={!saving}
-					className="max-h-[90dvh] overflow-y-auto overscroll-contain"
+					className="max-h-[90dvh] overflow-y-auto overscroll-contain [&_button]:touch-manipulation max-sm:[&_button]:min-h-11"
 				>
 					<DialogHeader>
 						<DialogTitle>Import audio</DialogTitle>
@@ -169,8 +169,8 @@ export const SplitImport = () => {
 							commercial license clearance.
 						</p>
 						<p className="mt-2 text-muted-foreground">
-							Whisper downloads once per cache (about 42 MB on WASM or 155 MB on
-							WebGPU). Audio stays here.
+							Whisper downloads from Hugging Face (about 42 MB on WASM or 155 MB
+							on WebGPU). Audio stays here.
 						</p>
 					</div>
 					<div aria-live="polite" className="break-words text-sm tabular-nums">
@@ -188,7 +188,7 @@ export const SplitImport = () => {
 						<div className="grid gap-2 rounded-md border p-3 text-sm">
 							<p>
 								Estimated {estimate.toFixed(2)}× RTF exceeds real time. Download
-								a job spec and bring the file separately. Nothing is sent.
+								a draft job spec and bring the file separately. Nothing is sent.
 							</p>
 							<Button
 								variant="secondary"

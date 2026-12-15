@@ -120,6 +120,22 @@ try {
 	await open(page);
 	await benchmark(page);
 	await page.keyboard.press("Escape");
+	await drop(page);
+	await button(page, "Split & transcribe").click();
+	await button(page, "Cancel").click();
+	assert.equal(await page.locator("[data-clip-id]").count(), 0);
+	await button(page, "Import").click();
+	await page
+		.getByLabel("Audio file", { exact: true })
+		.setInputFiles({
+			name: "broken.wav",
+			mimeType: "audio/wav",
+			buffer: Buffer.from("invalid"),
+		});
+	await button(page, "Split & transcribe").click();
+	await page.getByRole("dialog").locator(".text-destructive").waitFor();
+	assert.equal(await page.locator("[data-clip-id]").count(), 0);
+	await page.keyboard.press("Escape");
 	// Exercise the slow-device branch independently of host speed.
 	await page.evaluate(() => localStorage.setItem("wav0-split-rtf", "2"));
 	await page.reload();

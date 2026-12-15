@@ -64,15 +64,18 @@ const run = async ({
 			wasm.numThreads = 1;
 		}
 		send({ status: `Loading Whisper · ${device}` });
+		let lastUpdate = 0;
 		const asr = await pipeline("automatic-speech-recognition", model, {
 			revision,
 			device,
 			dtype: device === "webgpu" ? "fp32" : "q8",
 			progress_callback: (p) => {
-				if (p.status === "progress")
+				if (p.status === "progress" && performance.now() - lastUpdate > 150) {
+					lastUpdate = performance.now();
 					send({
 						status: `${device} · ${p.file.split("/").pop()} · ${Math.round(p.progress)}%`,
 					});
+				}
 			},
 		});
 		const transcript: Result["transcript"] = [];
