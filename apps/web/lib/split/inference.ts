@@ -25,12 +25,16 @@ const run=async({channels,rate,speech,benchmark}:RequestData):Promise<Result>=>{
   const {vocals,accompaniment}=separate(input,rate,fraction=>send({status:`Separating · CPU · ${Math.round(fraction*100)}%`}))
   const splitMs=performance.now()-start
   const files=benchmark?[]:[encode('Vocals.wav',[vocals],rate),encode('Accompaniment.wav',accompaniment,rate)]
-  const url='/split-runtime/transformers.min.js'
-  const {pipeline,env}:typeof import('@huggingface/transformers')=await import(url)
-  env.allowLocalModels=false
-  env.backends.onnx.wasm.wasmPaths=self.location.origin+'/split-runtime/'
-  env.backends.onnx.wasm.numThreads=1
   const recognize=async(device:'webgpu'|'wasm')=>{
+    // A failed GPU session can poison the runtime's backend cache.
+    const url='/split-runtime/transformers.min.js?'+device
+    const {pipeline,env}:typeof import('@huggingface/transformers')=await import(url)
+    env.allowLocalModels=false
+    const wasm=env.backends.onnx.wasm
+    if(wasm){
+      wasm.wasmPaths=self.location.origin+'/split-runtime/'
+      wasm.numThreads=1
+    }
     send({status:`Loading Whisper · ${device}`})
     const asr=await pipeline('automatic-speech-recognition',model,{
       revision,device,dtype:device==='webgpu'?'fp32':'q8',
@@ -56,7 +60,8 @@ const run=async({channels,rate,speech,benchmark}:RequestData):Promise<Result>=>{
     }
     return {device,transcript,asrMs:performance.now()-begin}
   }
-  const {device,transcript,asrMs}=await ('gpu' in navigator?recognize('webgpu').catch(error=>{
+  const adapter = await (navigator as Navigator & {gpu?:{requestAdapter:()=>Promise<unknown>}}).gpu?.requestAdapter().catch(()=>null)
+  const {device,transcript,asrMs}=await (adapter?recognize('webgpu').catch(error=>{
     console.warn('WebGPU unavailable, retrying on WASM',error)
     return recognize('wasm')
   }):recognize('wasm'))
