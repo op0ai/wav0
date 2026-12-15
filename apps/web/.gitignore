@@ -60,4 +60,5 @@ dev-dist
 .open-next
 
 
-convex//public/split-runtime/
+convex/
+/public/split-runtime/
