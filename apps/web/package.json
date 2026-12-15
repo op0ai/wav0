@@ -5,9 +5,9 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "next dev --turbopack",
-		"build": "tsc --noEmit && next build --turbopack",
-		"build:client": "tsc --noEmit && next build --turbopack",
+		"dev": "node prepare-split.mjs && next dev --turbopack",
+		"build": "node prepare-split.mjs && tsc --noEmit && next build --turbopack",
+		"build:client": "node prepare-split.mjs && tsc --noEmit && next build --turbopack",
 		"deploy:convex+build": "cd ../../packages/server && bunx convex deploy --cmd='cd ../../apps/web && next build --turbopack'",
 		"start": "next start",
 		"check-types": "tsc --noEmit",
