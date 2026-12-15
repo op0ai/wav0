@@ -1,0 +1,150 @@
+{
+  "schema": "jukki.run-manifest/v1",
+  "command": {
+    "id": "78947941-8155-4098-81c2-e77e8eec8481",
+    "kind": "run",
+    "sessionKey": ""
+  },
+  "driver": "agents-hub 0.3.24",
+  "machine": "cf-hand-2",
+  "harness": {
+    "name": "codex",
+    "bin": "/usr/local/bin/codex",
+    "model": "gpt-6.3-astra",
+    "provider": "openai",
+    "authRoute": "repo-broker"
+  },
+  "repo": {
+    "name": "op0ai/wav0",
+    "branch": "claude/project-thread-uuntaj",
+    "sha": "3504db613520bde59c1367ac148960130bc4999c",
+    "cwd": "/workspace/wav0"
+  },
+  "prompt": {
+    "sha256": "c87687fa0eb00766230153c73044fbd1517676d402fc7e7388526603b4748a71",
+    "chars": 2515,
+    "text": "",
+    "truncated": false
+  },
+  "context": {
+    "files": [
+      {
+        "path": "AGENTS.md",
+        "sha256": "60d6f5cb4bb142b7d693e3845037645d11e1b4b3385add0995b6f0ff2fa19b3f",
+        "bytes": 9059
+      },
+      {
+        "path": "CLAUDE.md",
+        "sha256": "4df8499dc9b4b83f5742e8cb16decde1a446b3ae16b666a0cd837c92a0ca953d",
+        "bytes": 10172
+      }
+    ],
+    "mcpServers": [
+      "context7",
+      "firecrawl",
+      "next-devtools"
+    ],
+    "skills": []
+  },
+  "env": {
+    "names": [
+      "CLOUDFLARE_ACCOUNT_ID",
+      "CLOUDFLARE_GATEWAY_ID",
+      "GIT_CONFIG_COUNT",
+      "GIT_CONFIG_KEY_0",
+      "GIT_CONFIG_KEY_1",
+      "GIT_CONFIG_VALUE_0",
+      "GIT_CONFIG_VALUE_1",
+      "GIT_SSL_CAINFO",
+      "GIT_TERMINAL_PROMPT",
+      "HOME",
+      "JUKKI_ALLOWED_HARNESSES",
+      "JUKKI_ALLOWED_MODEL_PROVIDERS",
+      "JUKKI_ALLOW_PRIVATE_REPOS",
+      "JUKKI_EXECUTION_MODE",
+      "JUKKI_EXECUTOR_URL",
+      "JUKKI_GATEWAY_ANTHROPIC",
+      "JUKKI_GATEWAY_OPENAI",
+      "JUKKI_HAND_KIND",
+      "JUKKI_HAND_PROVIDER",
+      "JUKKI_MACHINE",
+      "JUKKI_MACHINE_LABEL",
+      "JUKKI_MAX_JOBS",
+      "JUKKI_MAX_SWARMS",
+      "JUKKI_PILOT_SURFACE",
+      "JUKKI_TRANSPORT",
+      "JUKKI_TUNNEL_ISSUERS",
+      "JUKKI_TUNNEL_RELAYS",
+      "JUKKI_WORK_ROOT",
+      "LOGNAME",
+      "NODE_EXTRA_CA_CERTS",
+      "OLDPWD",
+      "PATH",
+      "PI_TELEMETRY",
+      "PWD",
+      "SHLVL",
+      "USER",
+      "_"
+    ],
+    "dropped": 2
+  },
+  "limits": {
+    "timeoutMin": 180
+  },
+  "outcome": {
+    "exit": 0,
+    "ms": 944859,
+    "timedOut": false,
+    "sessionId": "01a27a65-6d24-78a2-ad3f-ed81b502e1b6",
+    "tokens": {
+      "input_tokens": 8040353,
+      "cached_input_tokens": 7921355,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 27361,
+      "reasoning_output_tokens": 1922
+    },
+    "landed": {
+      "files": 32,
+      "paths": [
+        "apps/web/.gitignore",
+        "apps/web/app/(protected)/daw/page.tsx",
+        "apps/web/app/(protected)/daw/studio.tsx",
+        "apps/web/components/daw/controls/daw-toolbar.tsx",
+        "apps/web/components/daw/dialogs/split-import.tsx",
+        "apps/web/components/daw/panels/daw-track-content.tsx",
+        "apps/web/lib/daw-sdk/types/schemas.ts",
+        "apps/web/lib/split/client.ts",
+        "apps/web/lib/split/import.ts",
+        "apps/web/lib/split/inference.ts",
+        "apps/web/lib/split/protocol.ts",
+        "apps/web/package.json",
+        "apps/web/prepare-split.mjs",
+        "apps/web/public/bench/1272-128104-0000.flac",
+        "apps/web/public/split-runtime/ort-wasm-simd-threaded.jsep.mjs",
+        "apps/web/public/split-runtime/ort-wasm-simd-threaded.jsep.wasm",
+        "apps/web/public/split-runtime/transformers.min.js",
+        "apps/web/tests/split.mjs",
+        "bun.lock",
+        "docs/MODELS.md",
+        "docs/SPLIT.md",
+        "docs/bench/runs/linux-chromium-first.jsonl",
+        "docs/bench/runs/linux-chromium.jsonl",
+        "docs/media/import.png",
+        "docs/media/split.webm",
+        "docs/media/tracks.png",
+        "packages/daw-sdk/package.json",
+        "packages/daw-sdk/src/index.ts",
+        "packages/daw-sdk/src/types/schemas.ts",
+        "packages/daw-sdk/src/utils/audio-buffer.ts",
+        "packages/daw-sdk/src/utils/split.test.ts",
+        "packages/daw-sdk/src/utils/split.ts"
+      ],
+      "pushed": null,
+      "ref": "refs/jukki/snap/78947941-8155-4098-81c2-e77e8eec8481",
+      "base": "3504db613520bde59c1367ac148960130bc4999c",
+      "commit": "0097855fb9a2f73f95104af123c1dc330f0462cb"
+    },
+    "suspect": false
+  },
+  "at": 1797350741942
+}
