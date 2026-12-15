@@ -7,7 +7,7 @@ import type {
 	TrackEnvelopeSegment,
 } from "@wav0/daw-sdk";
 import { time } from "@wav0/daw-sdk";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ClipContextMenu } from "@/components/daw/context-menus/clip-context-menu";
 import { ClipFadeHandles } from "@/components/daw/controls/clip-fade-handles";
@@ -19,7 +19,6 @@ import {
 	computeAutomationTransfer,
 	dragMachineAtom,
 	dragPreviewAtom,
-	loadAudioFileAtom,
 	mergeAutomationPoints,
 	playbackAtom,
 	playbackService,
@@ -35,6 +34,7 @@ import {
 	updateTrackAtom,
 } from "@/lib/daw-sdk";
 import { useTimebase } from "@/lib/daw-sdk/hooks/use-timebase";
+import { importDialogAtom } from "@/lib/split/import";
 import { cn } from "@/lib/utils";
 
 export function DAWTrackContent() {
@@ -44,7 +44,7 @@ export function DAWTrackContent() {
 	const [_activeTool] = useAtom(activeToolAtom);
 	const [, _updateTrack] = useAtom(updateTrackAtom);
 	const [, updateClip] = useAtom(updateClipAtom);
-	const [, loadAudioFile] = useAtom(loadAudioFileAtom);
+	const openImport=useSetAtom(importDialogAtom);
 	const [playback] = useAtom(playbackAtom);
 	const [timeline] = useAtom(timelineAtom);
 	const [pxPerMs] = useAtom(timelinePxPerMsAtom);
@@ -177,8 +177,9 @@ export function DAWTrackContent() {
 
 	const lastPointer = useRef<{ clientX: number } | null>(null);
 
-	const handleTrackDrop = async (trackId: string, e: React.DragEvent) => {
+	const handleTrackDrop = (trackId: string | undefined, e: React.DragEvent) => {
 		e.preventDefault();
+		e.stopPropagation();
 		setDragOverTrackId(null);
 
 		const files = Array.from(e.dataTransfer.files).filter((file) =>
@@ -194,11 +195,8 @@ export function DAWTrackContent() {
 		const x = e.clientX - rect.left;
 		const startTime = x / pixelsPerMs;
 
-		try {
-			await loadAudioFile(file, trackId, { startTimeMs: startTime });
-		} catch (error) {
+		openImport({file,trackId,startTime:Math.max(0,startTime)}); catch (error) 
 			console.error("Error loading audio file:", error);
-		}
 	};
 
 	const interactionActive = Boolean(
@@ -626,6 +624,8 @@ export function DAWTrackContent() {
 		<>
 			<div
 				ref={containerRef}
+				onDragOver={e=>e.preventDefault()}
+				onDrop={e=>handleTrackDrop(undefined,e)}
 				className="relative w-full h-full"
 				data-daw-grid
 				data-dragging={draggingClip ? "true" : undefined}
@@ -803,7 +803,16 @@ export function DAWTrackContent() {
 													<span className="sr-only">{`Select audio clip: ${clip.name}`}</span>
 												</div>
 
-												{/* Visible grab handle on hover */}
+												{clip.transcript && <div aria-label="Transcript" role="group" className="absolute inset-x-2 bottom-1 top-6 overflow-hidden">
+  {clip.transcript.length===0 && <span className="text-xs">No speech detected</span>}
+  {clip.transcript.map(cue=>{
+    const from=Math.max(clip.trimStart,cue.startMs)
+    const to=Math.min(clip.trimEnd,cue.endMs)
+    if(to<=from)return null
+    return <span key={cue.startMs} title={cue.text} className="absolute inset-y-0 overflow-auto rounded-sm border-l-2 border-indigo-400 bg-indigo-400/20 px-2 py-1 text-xs leading-tight" style={{left:(from-clip.trimStart)*pixelsPerMs-8,width:(to-from)*pixelsPerMs}}>{cue.text}</span>
+  })}
+</div>}
+{/* Visible grab handle on hover */}
 												<button
 													type="button"
 													className="absolute top-1/2 -translate-y-1/2 left-2 h-8 w-2 rounded-sm opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing"
