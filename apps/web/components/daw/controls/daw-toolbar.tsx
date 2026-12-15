@@ -1,6 +1,6 @@
 "use client";
 
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 // jotai imported elsewhere; remove duplicate import per linter
 import {
 	Activity,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ExportDialog } from "@/components/daw/dialogs/export-dialog";
+import { SplitImport } from "@/components/daw/dialogs/split-import";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -51,6 +52,7 @@ import {
 	timelineAtom,
 	toggleSnapToGridAtom,
 } from "@/lib/daw-sdk";
+import { importDialogAtom } from "@/lib/split/import";
 
 function SnapGranularityControls() {
 	const [timeline] = useAtom(timelineAtom);
@@ -130,20 +132,7 @@ export function DAWToolbar() {
 	);
 	const bpmDebounceRef = useRef<number | null>(null);
 
-	const handleImportAudio = () => {
-		const input = document.createElement("input");
-		input.type = "file";
-		input.accept = "audio/*";
-		input.multiple = true;
-		input.onchange = async (e) => {
-			const files = (e.target as HTMLInputElement).files;
-			if (!files) return;
-
-			// Handle file import logic here
-			console.log("Importing files:", files);
-		};
-		input.click();
-	};
+	const openImport = useSetAtom(importDialogAtom);
 
 	const [exportOpen, setExportOpen] = useState(false);
 
@@ -217,11 +206,16 @@ export function DAWToolbar() {
 						<span className="ml-1 text-xs">Auto</span>
 					</Button>
 
-					<Button variant="ghost" size="sm" onClick={handleImportAudio}>
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={() => openImport({ startTime: 0 })}
+					>
 						<Upload className={DAW_ICONS.MD} />
 						<span className="ml-1 text-xs">Import</span>
 					</Button>
 
+					<SplitImport />
 					<Button variant="ghost" size="sm" onClick={() => setExportOpen(true)}>
 						<Download className={DAW_ICONS.MD} />
 						<span className="ml-1 text-xs">Export</span>

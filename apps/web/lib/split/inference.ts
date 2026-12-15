@@ -54,13 +54,13 @@ const run = async ({
 			];
 	const recognize = async (device: "webgpu" | "wasm") => {
 		// A failed GPU session can poison the runtime's backend cache.
-		const url = "/split-runtime/transformers.min.js?" + device;
+		const url = `/split-runtime/transformers.min.js?${device}`;
 		const { pipeline, env }: typeof import("@huggingface/transformers") =
 			await import(url);
 		env.allowLocalModels = false;
 		const wasm = env.backends.onnx.wasm;
 		if (wasm) {
-			wasm.wasmPaths = self.location.origin + "/split-runtime/";
+			wasm.wasmPaths = `${self.location.origin}/split-runtime/`;
 			wasm.numThreads = 1;
 		}
 		send({ status: `Loading Whisper · ${device}` });
