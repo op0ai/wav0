@@ -43,6 +43,10 @@ export const SplitImport = () => {
 	const [busy, setBusy] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [estimate, setEstimate] = useState(0);
+	useEffect(
+		() => setEstimate(Number(localStorage.getItem("wav0-split-rtf")) || 0),
+		[],
+	);
 	const abort = useRef<AbortController | null>(null);
 	useEffect(() => () => abort.current?.abort(), []);
 	const file = request?.file;
@@ -80,11 +84,12 @@ export const SplitImport = () => {
 			signal.throwIfAborted();
 			const summary = `Whisper · ${result.device.toUpperCase()} · ${result.rtf.toFixed(2)}× RTF`;
 			setEstimate(result.rtf);
+			localStorage.setItem("wav0-split-rtf", String(result.rtf));
 			if (bench) {
-				setStatus(summary + " · Benchmark saved");
+				setStatus(`${summary} · Benchmark saved`);
 				download(
 					"wav0-bench.jsonl",
-					result.records.map((row) => JSON.stringify(row)).join("\n") + "\n",
+					`${result.records.map((row) => JSON.stringify(row)).join("\n")}\n`,
 				);
 				return;
 			}

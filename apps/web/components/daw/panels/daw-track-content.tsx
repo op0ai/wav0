@@ -622,6 +622,8 @@ export function DAWTrackContent() {
 	return (
 		<>
 			<div
+				role="application"
+				aria-label="Audio timeline"
 				ref={containerRef}
 				onDragOver={(e) => e.preventDefault()}
 				onDrop={(e) => handleTrackDrop(undefined, e)}
@@ -803,9 +805,8 @@ export function DAWTrackContent() {
 												</div>
 
 												{clip.transcript && (
-													<div
+													<section
 														aria-label="Transcript"
-														role="group"
 														className="absolute inset-x-2 bottom-1 top-6 overflow-hidden"
 													>
 														{clip.transcript.length === 0 && (
@@ -835,7 +836,7 @@ export function DAWTrackContent() {
 																</span>
 															);
 														})}
-													</div>
+													</section>
 												)}
 												{/* Visible grab handle on hover */}
 												<button
