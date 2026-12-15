@@ -9,7 +9,13 @@ export namespace audioBuffer {
 	/**
 	 * Convert AudioBuffer to WAV format
 	 */
-	export function toWav(buffer: AudioBuffer, opts: WavOptions): Uint8Array {
+	export function toWav(
+		buffer: Pick<
+			AudioBuffer,
+			"numberOfChannels" | "length" | "sampleRate" | "getChannelData"
+		>,
+		opts: WavOptions,
+	): Uint8Array {
 		const numChannels = buffer.numberOfChannels;
 		const sampleRate = buffer.sampleRate;
 		const numFrames = buffer.length;

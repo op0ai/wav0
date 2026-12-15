@@ -42,3 +42,4 @@ export { time } from "./utils/time";
 export { volume } from "./utils/volume";
 
 export const VERSION = "0.1.0";
+export { separate, sdr, wer } from "./utils/split";
