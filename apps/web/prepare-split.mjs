@@ -8,3 +8,5 @@ mkdirSync('public/split-runtime',{recursive:true})
 for (const name of ['transformers.min.js','ort-wasm-simd-threaded.jsep.mjs','ort-wasm-simd-threaded.jsep.wasm']) {
   copyFileSync(join(dist,name),join('public/split-runtime',name))
 }
+import {execFileSync} from 'node:child_process'
+execFileSync('bun',['build','lib/split/inference.ts','--target=browser','--outdir=public/split-runtime'],{stdio:'inherit'})
