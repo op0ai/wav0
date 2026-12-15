@@ -140,7 +140,7 @@ export function DAWToolbar() {
 		<>
 			{/* Primary Toolbar */}
 			<div
-				className="bg-background border-b flex items-center justify-between px-4"
+				className="bg-background border-b flex items-center justify-between px-4 max-lg:overflow-x-auto max-lg:gap-2 max-lg:shrink-0"
 				style={{ height: DAW_HEIGHTS.TOOLBAR }}
 			>
 				<div className="flex items-center gap-4">
@@ -180,7 +180,7 @@ export function DAWToolbar() {
 					/>
 				</div>
 
-				<div className="flex items-center gap-2">
+				<div className="flex items-center gap-2 max-lg:contents">
 					<Button
 						variant="ghost"
 						size="sm"
@@ -209,6 +209,7 @@ export function DAWToolbar() {
 					<Button
 						variant="ghost"
 						size="sm"
+						className="max-lg:order-first max-lg:h-11"
 						onClick={() => openImport({ startTime: 0 })}
 					>
 						<Upload className={DAW_ICONS.MD} />

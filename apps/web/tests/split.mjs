@@ -125,13 +125,11 @@ try {
 	await button(page, "Cancel").click();
 	assert.equal(await page.locator("[data-clip-id]").count(), 0);
 	await button(page, "Import").click();
-	await page
-		.getByLabel("Audio file", { exact: true })
-		.setInputFiles({
-			name: "broken.wav",
-			mimeType: "audio/wav",
-			buffer: Buffer.from("invalid"),
-		});
+	await page.getByLabel("Audio file", { exact: true }).setInputFiles({
+		name: "broken.wav",
+		mimeType: "audio/wav",
+		buffer: Buffer.from("invalid"),
+	});
 	await button(page, "Split & transcribe").click();
 	await page.getByRole("dialog").locator(".text-destructive").waitFor();
 	assert.equal(await page.locator("[data-clip-id]").count(), 0);

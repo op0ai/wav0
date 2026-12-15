@@ -7,6 +7,17 @@ export const separate = (
 	rate: number,
 	progress = (_fraction: number) => {},
 ) => {
+	if (
+		!Number.isFinite(rate) ||
+		rate < 1000 ||
+		!channels.length ||
+		channels.length > 2 ||
+		channels.some((c) => c.length !== channels[0].length)
+	) {
+		throw new RangeError(
+			"Expected mono or stereo PCM with a valid sample rate",
+		);
+	}
 	const [left, right = left] = channels;
 	const n = 2048;
 	const hop = n / 4;

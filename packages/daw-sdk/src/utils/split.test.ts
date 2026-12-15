@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { separate, sdr, wer } from "./split";
+import { sdr, separate, wer } from "./split";
 
 describe("local separation", () => {
 	it("retains the original stereo mix and suppresses sustained backing", () => {
@@ -18,6 +18,10 @@ describe("local separation", () => {
 				),
 			).toBeGreaterThan(130);
 		}
+	});
+	it("rejects invalid PCM before windowing", () => {
+		expect(() => separate([new Float32Array(2)], 0)).toThrow(RangeError);
+		expect(() => separate([], 44100)).toThrow(RangeError);
 	});
 	it("handles a mono fragment shorter than one window", () => {
 		expect(separate([new Float32Array(17)], 44100).vocals).toEqual(

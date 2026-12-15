@@ -121,7 +121,12 @@ export const SplitImport = () => {
 	return (
 		<>
 			{canUndo && (
-				<Button variant="ghost" size="sm" onClick={() => undo()}>
+				<Button
+					variant="ghost"
+					size="sm"
+					className="max-lg:order-first max-lg:h-11"
+					onClick={() => undo()}
+				>
 					<Undo2 />
 					Undo split
 				</Button>
