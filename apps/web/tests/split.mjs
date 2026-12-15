@@ -14,7 +14,7 @@ const open = async (page) => {
 		r.fulfill({ body: "", contentType: "application/javascript" }),
 	);
 	page.on("pageerror", (err) => console.error(err.message));
-	await page.goto(`${baseURL}/split`, { waitUntil: "domcontentloaded" });
+	await page.goto(`${baseURL}/daw`, { waitUntil: "domcontentloaded" });
 	await page.waitForSelector('[aria-label$="drop zone"]');
 	await page.addStyleTag({ content: "nextjs-portal {display:none}" });
 };
