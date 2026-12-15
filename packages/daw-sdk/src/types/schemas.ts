@@ -46,6 +46,7 @@ export type TrackEnvelope = z.infer<typeof TrackEnvelopeSchema>;
 // ===== Clips =====
 
 export const ClipSchema = z.object({
+	transcript: z.array(z.object({startMs:z.number().nonnegative(),endMs:z.number().nonnegative(),text:z.string()})).optional(),
 	id: z.string(),
 	name: z.string(),
 	opfsFileId: z.string(),
